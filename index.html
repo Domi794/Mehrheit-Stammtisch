@@ -52,7 +52,7 @@
 
         /* Halbtransparente Karten im warmen Holz-/Kneipen-Stil */
         .pub-card {
-            background: rgba(255, 250, 240, 0.92);
+            background: rgba(255, 250, 240, 0.94);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border: 1px solid rgba(217, 119, 6, 0.35);
@@ -89,7 +89,6 @@
         <div id="messageBox" class="hidden mb-4 p-3 rounded-xl border border-amber-400 bg-amber-50/95 text-amber-950 text-sm shadow"></div>
 
         <!-- ==================== 1. START (Erstellen / Beitreten) ==================== -->
-        <!-- mt-auto schiebt die Box nach unten, damit oben alle Personen im Bild frei zu sehen sind -->
         <section id="viewStart" class="mt-auto pt-44 sm:pt-56 space-y-3">
             <div class="pub-card-start rounded-2xl p-4 space-y-3 text-amber-50">
                 <div>
@@ -124,256 +123,283 @@
         <section id="viewLobby" class="hidden space-y-4">
             <div class="pub-card rounded-2xl p-4 space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="text-sm">
+                    <div class="text-sm truncate">
                         <span class="text-stone-600 font-medium">Link teilen:</span>
-                        <span id="shareLinkText" class="font-mono text-xs break-all block mt-0.5 text-stone-900"></span>
+                        <span id="shareLinkText" class="font-mono text-xs text-stone-800 ml-1"></span>
                     </div>
                     <button onclick="copyShareLink()"
-                        class="shrink-0 bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 rounded-xl px-3 py-2 text-xs font-bold transition">
+                        class="shrink-0 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs px-3 py-1.5 rounded-lg transition">
                         Kopieren
                     </button>
                 </div>
-            </div>
 
-            <div class="pub-card rounded-2xl p-4">
-                <h2 class="font-bold text-sm text-stone-800 mb-2">Spieler im Raum (<span id="lobbyPlayerCount">0</span>)</h2>
-                <ul id="lobbyPlayerList" class="space-y-1 text-sm"></ul>
-            </div>
+                <div class="h-px bg-amber-500/25"></div>
 
-            <div id="hostLobbyControls" class="hidden pub-card rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between text-sm">
-                    <label for="selectTimer" class="font-medium">Countdown pro Runde:</label>
-                    <select id="selectTimer" class="bg-white border border-amber-400/60 rounded-lg px-2 py-1">
-                        <option value="60">60 Sekunden</option>
-                        <option value="90">90 Sekunden</option>
-                        <option value="120" selected>120 Sekunden</option>
-                        <option value="180">180 Sekunden</option>
-                    </select>
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
+                        Spieler im Raum (<span id="lobbyPlayerCount">0</span>)
+                    </h2>
+                    <ul id="lobbyPlayerList" class="space-y-1.5 text-sm"></ul>
                 </div>
-                <label class="flex items-center gap-2 text-sm">
-                    <input id="chkStressMode" type="checkbox" checked class="w-4 h-4 accent-amber-600">
-                    <span>Bei erstem „Fertig“ auf 10 Sek. verkürzen</span>
-                </label>
-                <button onclick="hostStartQuestions()"
-                    class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.98] transition text-stone-950 font-extrabold rounded-xl px-4 py-3 shadow-lg">
-                    Runde starten (Fragen sammeln)
+            </div>
+
+            <!-- Host-Steuerung -->
+            <div id="lobbyHostControls" class="hidden pub-card rounded-2xl p-4 space-y-2.5">
+                <button onclick="hostStartQuestionPhase()"
+                    class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.98] transition text-stone-950 font-extrabold rounded-xl px-4 py-3 text-base shadow">
+                    Runde starten (jeder stellt 1 Frage)
+                </button>
+                <button onclick="hostStartQuickRound()"
+                    class="w-full bg-stone-800 hover:bg-stone-700 active:scale-[0.98] transition text-amber-50 font-bold rounded-xl px-4 py-2.5 text-sm shadow">
+                    Schnelle Zufalls-Runde (5 Fragen)
                 </button>
             </div>
-            <p id="clientLobbyWait" class="hidden text-center text-sm text-amber-100 bg-stone-950/60 rounded-xl py-2.5 px-3">
-                Warte, bis der Host die Runde startet...
-            </p>
+
+            <div id="lobbyClientWait" class="hidden pub-card rounded-2xl p-4 text-center text-sm text-stone-700">
+                Warte darauf, dass der Host die Runde startet …
+            </div>
         </section>
 
         <!-- ==================== 3. FRAGE EINREICHEN ==================== -->
-        <section id="viewQuestions" class="hidden space-y-4">
+        <section id="viewSubmitQuestion" class="hidden space-y-4">
             <div class="pub-card rounded-2xl p-4 space-y-3">
-                <h2 class="font-bold text-base">Deine Frage für die Runde</h2>
-                <textarea id="inputQuestion" rows="3" placeholder="z.B. Nenne ein typisches Katerfrühstück."
-                    class="w-full bg-white border border-amber-400/60 rounded-xl px-3 py-2 text-base focus:outline-none focus:border-amber-600"></textarea>
-                <div class="flex gap-2">
-                    <button onclick="fillRandomQuestion()"
-                        class="bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 font-bold rounded-xl px-3.5 py-2.5 text-sm transition">
-                        Zufallsfrage
-                    </button>
-                    <button id="btnSubmitQuestion" onclick="submitQuestion()"
-                        class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-2.5 shadow">
-                        Frage absenden
-                    </button>
+                <div class="flex items-center justify-between">
+                    <h2 class="font-extrabold text-lg text-stone-900">Deine Frage</h2>
+                    <span id="questionProgressText" class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">0/0</span>
                 </div>
-                <p id="questionSubmittedNote" class="hidden text-xs text-emerald-800 font-semibold">
-                    Deine Frage ist eingereicht. Warte auf die anderen...
-                </p>
-            </div>
 
-            <div class="pub-card rounded-2xl p-4">
-                <h3 class="text-sm font-bold mb-2">Status (<span id="questionsReadyCount">0/0</span>)</h3>
-                <ul id="questionsPlayerList" class="space-y-1 text-sm"></ul>
-            </div>
+                <div id="questionFormArea" class="space-y-2.5">
+                    <input id="inputQuestion" type="text" maxlength="120" placeholder="z.B. Was ist das beste Bier?"
+                        class="w-full bg-white border border-stone-300 rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:border-amber-500">
+                    <div class="flex gap-2">
+                        <button onclick="fillRandomQuestion()"
+                            class="flex-1 bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold rounded-xl px-3 py-2 text-sm transition">
+                            🎲 Zufallsfrage
+                        </button>
+                        <button onclick="submitQuestion()"
+                            class="flex-1 bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold rounded-xl px-3 py-2 text-sm transition shadow">
+                            Abschicken
+                        </button>
+                    </div>
+                </div>
 
-            <button id="btnHostForceAnswer" onclick="hostStartAnswering()"
-                class="hidden w-full bg-stone-900/90 hover:bg-stone-800 border border-amber-400 text-amber-300 rounded-xl px-4 py-2.5 text-sm font-bold shadow">
-                Jetzt trotzdem starten (Host)
-            </button>
+                <div id="questionSubmittedNotice" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-medium text-center">
+                    Frage eingereicht! Warte auf die anderen …
+                </div>
+
+                <ul id="questionStatusList" class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-200"></ul>
+
+                <button id="btnHostForceAnswer" onclick="hostStartAnswerPhase()"
+                    class="hidden w-full bg-stone-800 hover:bg-stone-700 text-amber-50 font-bold rounded-xl px-4 py-2.5 text-sm transition">
+                    Trotzdem starten (mit bisherigen Fragen)
+                </button>
+            </div>
         </section>
 
-        <!-- ==================== 4. ANTWORTEN (Stadt-Land-Fluss-Blatt) ==================== -->
-        <section id="viewAnswering" class="hidden space-y-4">
-            <div class="sticky top-2 z-10 pub-card rounded-2xl p-3.5 flex items-center justify-between">
-                <div>
-                    <div class="text-xs text-stone-600 font-medium">Restzeit</div>
-                    <div id="timerDisplay" class="font-mono font-extrabold text-xl text-amber-700">--:--</div>
+        <!-- ==================== 4. FRAGEN BEANTWORTEN ==================== -->
+        <section id="viewAnswer" class="hidden space-y-4">
+            <div class="pub-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-extrabold text-lg text-stone-900">Antworten</h2>
+                    <div class="flex items-center gap-2">
+                        <span id="answerProgressText" class="text-xs font-bold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 border border-stone-300">0/0 fertig</span>
+                        <span id="timerDisplay" class="font-mono font-extrabold text-sm px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">02:00</span>
+                    </div>
                 </div>
-                <div class="text-right text-xs text-stone-700">
-                    <div>Fertig: <span id="answersReadyCount" class="font-bold">0/0</span></div>
+
+                <div id="answerInputsList" class="space-y-3"></div>
+
+                <button id="btnSubmitAnswers" onclick="submitAnswers()"
+                    class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:brightness-110 text-white font-extrabold rounded-xl px-4 py-3 text-base shadow transition">
+                    Fertig & Abgeben
+                </button>
+
+                <div id="answersSubmittedNotice" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-medium text-center">
+                    Abgegeben! Warte auf die anderen …
                 </div>
+
+                <ul id="answerStatusList" class="text-xs text-stone-600 space-y-1 pt-2 border-t border-stone-200"></ul>
+
+                <button id="btnHostForceReveal" onclick="hostStartRevealPhase()"
+                    class="hidden w-full bg-stone-800 hover:bg-stone-700 text-amber-50 font-bold rounded-xl px-4 py-2.5 text-sm transition">
+                    Auflösung jetzt starten
+                </button>
             </div>
-
-            <div id="questionsSheet" class="space-y-3"></div>
-
-            <button id="btnSubmitAnswers" onclick="submitAnswers()"
-                class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:brightness-110 active:scale-[0.98] transition text-white rounded-xl px-4 py-3 font-extrabold text-base shadow-lg">
-                Fertig!
-            </button>
-            <p id="answersSubmittedNote" class="hidden text-center text-sm text-amber-100 bg-stone-950/65 rounded-xl py-2.5 font-medium">
-                Du bist fertig. Warte auf die anderen oder den Countdown...
-            </p>
         </section>
 
-        <!-- ==================== 5. AUFLÖSUNG AM RUNDENENDE ==================== -->
+        <!-- ==================== 5. AUFLÖSUNG (inkl. Host-Zusammenlegen) ==================== -->
         <section id="viewReveal" class="hidden space-y-4">
             <div class="pub-card rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between text-xs text-stone-600 font-medium">
-                    <span>Frage <span id="revealProgress">1/1</span></span>
-                    <span id="revealAuthor"></span>
+                <div class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-stone-500">
+                    <span id="revealStepText">Frage 1 von 1</span>
+                    <span id="revealHostBadge" class="hidden px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">Host-Modus</span>
                 </div>
-                <h2 id="revealQuestionText" class="text-lg font-extrabold text-stone-900"></h2>
-                <div id="revealResultsList" class="space-y-2 pt-2"></div>
-            </div>
 
-            <div id="hostRevealControls" class="hidden flex gap-2">
-                <button onclick="hostRevealStep(-1)"
-                    class="pub-card rounded-xl px-4 py-2.5 text-sm font-bold text-stone-900">
-                    ← Zurück
-                </button>
-                <button id="btnHostNextReveal" onclick="hostRevealStep(1)"
-                    class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-2.5 shadow-lg">
+                <h2 id="revealQuestionText" class="text-xl font-extrabold text-stone-900 leading-snug"></h2>
+
+                <!-- Hinweis zum Zusammenlegen (nur für den Host sichtbar) -->
+                <div id="mergeHintBar" class="hidden text-xs p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center justify-between gap-2">
+                    <span id="mergeHintText">Tippe 2 Antworten nacheinander an, um sie zusammenzulegen.</span>
+                    <button id="btnCancelMerge" onclick="cancelMergeSelection()" class="hidden shrink-0 font-bold underline">Abbrechen</button>
+                </div>
+
+                <!-- Gruppierte Antworten -->
+                <div id="revealGroupsList" class="space-y-2"></div>
+
+                <!-- Zurücksetzen-Button falls Host sich vertippt hat -->
+                <div class="flex items-center justify-between pt-1">
+                    <button id="btnResetMerges" onclick="hostResetMergesForCurrentQuestion()"
+                        class="hidden text-xs font-semibold text-stone-600 hover:text-stone-900 underline">
+                        Zusammenlegungen zurücksetzen
+                    </button>
+                </div>
+
+                <!-- Host: Nächste Frage / Auswertung -->
+                <button id="btnHostNextReveal" onclick="hostNextReveal()"
+                    class="hidden w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-3 text-base shadow transition">
                     Nächste Frage →
                 </button>
+
+                <div id="revealClientWait" class="hidden text-center text-xs text-stone-500 pt-1">
+                    Der Host schaltet zur nächsten Frage weiter …
+                </div>
             </div>
-            <p id="clientRevealWait" class="hidden text-center text-xs text-amber-100 bg-stone-950/60 rounded-xl py-2">
-                Der Host schaltet zur nächsten Frage weiter.
-            </p>
         </section>
 
-        <!-- ==================== 6. RUNDEN-ZUSAMMENFASSUNG ==================== -->
+        <!-- ==================== 6. RUNDEN-AUSWERTUNG ==================== -->
         <section id="viewSummary" class="hidden space-y-4">
-            <div class="pub-card rounded-2xl p-4">
-                <h2 class="text-lg font-extrabold mb-1">Runden-Auswertung</h2>
-                <p class="text-xs text-stone-700 mb-3">
-                    Regel: Wer am Ende die wenigsten Mehrheits-Treffer hat = <strong>1 Kurzer</strong>.
-                    Alle <strong>2× Einzelgänger</strong> = <strong>1 Kurzer</strong>.
+            <div class="pub-card rounded-2xl p-4 space-y-3">
+                <h2 class="text-xl font-extrabold text-stone-900">Runden-Auswertung 🍻</h2>
+                <p class="text-xs text-stone-600">
+                    Regeln: <strong>Minderheit</strong> (wenigste Mehrheits-Treffer am Ende) = <strong>1 Kurzer</strong> •
+                    je <strong>2× Einzelgänger</strong> = <strong>1 Kurzer</strong>.
                 </p>
-                <ul id="summaryScoresList" class="space-y-2 text-sm"></ul>
-            </div>
 
-            <button id="btnHostNewRound" onclick="hostResetToLobby()"
-                class="hidden w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-3 shadow-lg">
-                Neue Runde im selben Raum
-            </button>
-            <p id="clientSummaryWait" class="hidden text-center text-xs text-amber-100 bg-stone-950/60 rounded-xl py-2">
-                Warte, bis der Host eine neue Runde startet.
-            </p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="border-b border-stone-300 text-xs uppercase tracking-wider text-stone-500">
+                                <th class="py-2 pr-2">Spieler</th>
+                                <th class="py-2 px-1 text-center">Punkte</th>
+                                <th class="py-2 px-1 text-center">Einzelg.</th>
+                                <th class="py-2 pl-2 text-right">Kurze</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summaryTableBody" class="divide-y divide-stone-200"></tbody>
+                    </table>
+                </div>
+
+                <button id="btnHostNewRound" onclick="hostBackToLobby()"
+                    class="hidden w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-3 text-base shadow transition">
+                    Neue Runde starten
+                </button>
+                <div id="summaryClientWait" class="hidden text-center text-xs text-stone-500">
+                    Warte auf die nächste Runde …
+                </div>
+            </div>
         </section>
     </div>
 
-    <!-- Hintergrund automatisch umschalten (Startbildschirm vs. Spiel) -->
     <script>
-        (function syncBackgroundMode() {
-            const viewStart = document.getElementById('viewStart');
-            if (!viewStart) return;
-            const update = () => {
-                const isStart = !viewStart.classList.contains('hidden');
-                document.body.classList.toggle('mode-start', isStart);
-                document.body.classList.toggle('mode-game', !isStart);
-            };
-            update();
-            new MutationObserver(update).observe(viewStart, { attributes: true, attributeFilter: ['class'] });
-        })();
-    </script>
+        // ============================================================
+        // KONSTANTEN & BEISPIELFRAGEN
+        // ============================================================
+        const ROOM_PREFIX = 'mehrheit-st-';
+        const ANSWER_TIME_SECONDS = 120;
 
-    <!-- Hauptlogik: PeerJS-Multiplayer, Rundenablauf & Trinkregeln -->
-    <script>
-        // ==================== BEISPIEL-FRAGEN ====================
         const SAMPLE_QUESTIONS = [
-            // --- Klassiker & Allgemein ---
+            // Klassiker
             'Was ist das beste Bier?',
             'Was ist die schönste Farbe?',
-            'Nenne ein typisches Katerfrühstück.',
-            'Welche Farbe hat ein Feuerwehrauto?',
-            'Nenne eine Zutat, die auf jede Pizza gehört.',
-            'Was vergisst man am ehesten, wenn man das Haus verlässt?',
-            'Nenne ein Tier mit genau vier Buchstaben.',
             'Was bestellt man nach drei Bier am liebsten zu essen?',
-            'Nenne ein typisch deutsches Urlaubsziel.',
-            'Welcher Gegenstand darf im Handgepäck auf keinen Fall fehlen?',
-            'Nenne einen Sport, bei dem man auf der Couch am meisten schimpft.',
-            'Was macht man als Erstes, wenn man nach Hause kommt?',
-            'Was wäre das schlechteste Geschenk zum Geburtstag?',
+            'Was vergisst man am ehesten, wenn man das Haus verlässt?',
             'Welcher Wochentag ist der schlimmste?',
-            'Nenne einen Grund, warum man am Montag zu spät zur Arbeit kommt.',
-
-            // --- Rund um eure Runde (Stammtisch & Insider) ---
-            'Wer in dieser Runde kommt am häufigsten zu spät?',
-            'Wer aus der Runde gibt am ehesten eine Runde aus?',
-            'Wer hier am Tisch hat den schlechtesten Musikgeschmack?',
-            'Wer in der Runde schläft nach dem Feiern als Erstes ein?',
-            'Wer aus der Runde sagt am häufigsten „Ich bleib heute nur auf ein Bier“?',
-            'Wer hier verliert am ehesten Handy, Schlüssel oder Geldbeutel?',
-            'Wer aus der Runde redet nach drei Bier am meisten Quatsch?',
-            'Wer hier am Tisch braucht morgens am längsten im Bad?',
-            'Wer in der Runde würde eine Zombie-Apokalypse als Erster nicht überleben?',
-            'Wer aus der Runde vergisst am ehesten, dass er noch jemandem Geld schuldet?',
-
-            // --- Etwas frech & spicy ---
-            'Wer in dieser Runde hat am ehesten schon mal bei einer Ausrede gelogen?',
-            'Wer hier am Tisch stalkt heimlich am meisten auf Social Media?',
-            'Wer aus der Runde würde betrunken am ehesten dem Ex schreiben?',
-            'Wer hier wird am schnellsten zum Besserwisser, wenn es ums Recht haben geht?',
-            'Wer in der Runde hat den schlechtesten Geschmack bei Partnern?',
-            'Wer hier ist heimlich am meisten ein Drama-Queen / Drama-King?',
-            'Wer aus der Runde fährt eigentlich am schlechtesten Auto (gibt es aber nie zu)?',
-            'Wer hier würde am ehesten ein peinliches Tattoo im Urlaub stechen lassen?',
-            'Wer in der Runde kann am wenigsten über sich selbst lachen?',
-            'Wer aus der Runde hat die meisten ungeöffneten Nachrichten auf dem Handy?',
-            'Welcher Name aus der Runde klingt am ehesten nach einem schlechten TV-Star?',
-            'Wer hier am Tisch würde bei „Wahrheit oder Pflicht“ sofort kneifen?',
-            'Wer in der Runde lästert am liebsten – tut aber immer ganz unschuldig?',
-            'Was ist die dümmste Entscheidung, die man nach 2 Uhr nachts trifft?',
-            'Nenne eine Eigenschaft, die absolut unsexy ist.'
+            'Welche Zutat gehört auf jede Pizza?',
+            'Was trinkt man als Erstes am Morgen danach?',
+            'Nenne ein typisch deutsches Urlaubsziel.',
+            'Was ist das schlechteste Geschenk zum Geburtstag?',
+            'Welcher Film hat jeder mindestens zweimal gesehen?',
+            // Auf die Runde & frech
+            'Wer aus der Runde behauptet immer „nur ein Bier“ und bleibt bis zum Schluss?',
+            'Wer aus der Runde würde am ehesten bei einem wichtigen Termin verschlafen?',
+            'Wer aus der Runde braucht morgens am längsten im Bad?',
+            'Wer aus der Runde hat die schlechtesten Ausreden fürs Zuspätkommen?',
+            'Wer aus der Runde würde im Urlaub zuerst seinen Ausweis oder sein Handy verlieren?',
+            'Wer aus der Runde zahlt am ehesten ein sinnloses Abo jahrelang weiter?',
+            'Wer aus der Runde wird als Erster laut, wenn er recht haben will?',
+            'Wer aus der Runde tanzt nach vier Bier als Erster auf dem Tisch?',
+            'Wer aus der Runde schickt nachts Nachrichten, die er am nächsten Morgen bereut?',
+            'Wer aus der Runde überlebt eine Zombie-Apokalypse am kürzesten?',
+            'Wer aus der Runde gibt am ehesten bei „Ich hab noch nie“ eine fette Lüge ab?',
+            'Was ist die typischste Ausrede, warum jemand heute zu spät kam?'
         ];
 
-        // ==================== ZUSTAND (STATE) ====================
-        const PEER_PREFIX = 'mehrheit-stammtisch-v1-';
-
+        // ============================================================
+        // LOKALER ZUSTAND
+        // ============================================================
         let peer = null;
         let isHost = false;
-        let myId = '';
+        let myId = null;
         let myName = '';
         let roomCode = '';
-        let hostConn = null;
-        const clientConns = {}; // playerId -> DataConnection (nur beim Host)
-
+        let hostConn = null;          // Client -> Host
+        let clientConns = {};         // Host -> { peerId: conn }
         let timerInterval = null;
-        let stressTriggered = false;
-        let myQuestionSubmitted = false;
-        let myAnswersSubmitted = false;
-        let lastRenderedPhase = '';
+        let mergeSelectedKey = null;  // Host: aktuell ausgewählter Antwort-Key zum Zusammenlegen
 
-        // Zentraler Spielzustand (wird vom Host an alle gesendet)
-        let gameState = {
-            phase: 'lobby', // lobby | questions | answering | reveal | summary
-            players: [],    // { id, name, readyQuestion, readyAnswer }
-            questions: [],  // { id, authorName, text }
-            answers: {},    // { playerId: { questionIndex: text } }
-            settings: { durationSec: 120, stressMode: true },
-            endsAt: null,
+        // Zentraler Spielzustand (Host verwaltet & sendet an alle)
+        let state = {
+            phase: 'lobby',           // 'lobby' | 'question' | 'answer' | 'reveal' | 'summary'
+            players: [],              // [{ id, name, isHost }]
+            questions: [],            // [{ text, byId }]
+            questionSubmitted: {},    // { peerId: true }
+            answers: {},              // { peerId: [string, ...] }
+            answerSubmitted: {},      // { peerId: true }
+            merges: {},               // { [questionIdx]: { [fromKey]: targetKey } }
+            answerEndsAt: null,       // Timestamp (ms)
             revealIndex: 0
         };
 
-        // ==================== HILFSFUNKTIONEN ====================
-        function showMessage(text, isError = false) {
+        // ============================================================
+        // INITIALISIERUNG
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const codeFromUrl = params.get('room');
+                if (codeFromUrl) {
+                    document.getElementById('inputRoomCode').value = codeFromUrl.toUpperCase().slice(0, 4);
+                }
+            } catch (err) {
+                console.warn('URL-Parameter konnten nicht gelesen werden:', err);
+            }
+        });
+
+        // ============================================================
+        // HILFSFUNKTIONEN (UI & NORMALISIERUNG)
+        // ============================================================
+        function showMessage(text) {
             const box = document.getElementById('messageBox');
+            if (!text) {
+                box.classList.add('hidden');
+                box.textContent = '';
+                return;
+            }
             box.textContent = text;
-            box.className = isError
-                ? 'mb-4 p-3 rounded-xl border border-rose-400 bg-rose-50/95 text-rose-950 text-sm shadow'
-                : 'mb-4 p-3 rounded-xl border border-amber-400 bg-amber-50/95 text-amber-950 text-sm shadow';
             box.classList.remove('hidden');
-            clearTimeout(showMessage._t);
-            showMessage._t = setTimeout(() => box.classList.add('hidden'), 4500);
         }
 
         function setStatus(text) {
             document.getElementById('statusText').textContent = text;
+        }
+
+        function showView(viewId) {
+            const views = ['viewStart', 'viewLobby', 'viewSubmitQuestion', 'viewAnswer', 'viewReveal', 'viewSummary'];
+            views.forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== viewId);
+            });
+            document.body.classList.toggle('mode-start', viewId === 'viewStart');
+            document.body.classList.toggle('mode-game', viewId !== 'viewStart');
         }
 
         function generateRoomCode() {
@@ -385,308 +411,405 @@
             return code;
         }
 
-        function getShareUrl() {
-            const url = new URL(window.location.href);
-            url.searchParams.set('room', roomCode);
-            return url.toString();
-        }
-
-        function copyShareLink() {
-            const link = getShareUrl();
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(link)
-                    .then(() => showMessage('Raum-Link kopiert!'))
-                    .catch(() => showMessage('Bitte Link manuell markieren und kopieren.'));
-            } else {
-                showMessage('Bitte Link manuell markieren und kopieren.');
-            }
-        }
-
-        function normalizeAnswer(text) {
-            return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
-        }
-
         function escapeHtml(str) {
-            return String(str || '')
+            return String(str ?? '')
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
         }
 
-        function showOnlyView(viewId) {
-            const views = ['viewStart', 'viewLobby', 'viewQuestions', 'viewAnswering', 'viewReveal', 'viewSummary'];
-            views.forEach(id => {
-                document.getElementById(id).classList.toggle('hidden', id !== viewId);
-            });
+        // Normalisiert eine Antwort (Groß-/Kleinschreibung & doppelte Leerzeichen ignorieren)
+        function normalizeAnswer(raw) {
+            const cleaned = String(raw ?? '').trim().replace(/\s+/g, ' ');
+            if (!cleaned) return '__EMPTY__';
+            return cleaned.toLowerCase();
         }
 
-        // ==================== RAUM ERSTELLEN (HOST) ====================
+        // Löst eine Zusammenlegungs-Kette für einen normalisierten Key auf
+        function resolveMergedKey(qIdx, rawKey) {
+            const map = state.merges?.[qIdx] || {};
+            let current = rawKey;
+            let guard = 0;
+            while (map[current] && map[current] !== current && guard < 20) {
+                current = map[current];
+                guard++;
+            }
+            return current;
+        }
+
+        // Erzeugt die sortierten Antwort-Gruppen für Frage qIdx (inkl. Zusammenlegungen)
+        function computeQuestionGroups(qIdx) {
+            const groupsMap = {};
+            state.players.forEach(p => {
+                const rawAns = state.answers?.[p.id]?.[qIdx] ?? '';
+                const cleanText = String(rawAns).trim().replace(/\s+/g, ' ');
+                const baseKey = normalizeAnswer(cleanText);
+                const finalKey = resolveMergedKey(qIdx, baseKey);
+
+                if (!groupsMap[finalKey]) {
+                    groupsMap[finalKey] = {
+                        key: finalKey,
+                        label: finalKey === '__EMPTY__' ? '(leer)' : cleanText,
+                        labels: new Set(),
+                        players: []
+                    };
+                }
+                if (cleanText) groupsMap[finalKey].labels.add(cleanText);
+                groupsMap[finalKey].players.push(p);
+            });
+
+            const groups = Object.values(groupsMap).map(g => {
+                if (g.key === '__EMPTY__') {
+                    g.label = '(leer)';
+                } else {
+                    const uniqueLabels = Array.from(g.labels);
+                    // Bei zusammengelegten Antworten beide Varianten anzeigen (z.B. "Döner / Kebap")
+                    g.label = uniqueLabels.slice(0, 3).join(' / ') + (uniqueLabels.length > 3 ? ' …' : '');
+                }
+                g.count = g.players.length;
+                g.isEmpty = g.key === '__EMPTY__';
+                g.isLoneWolf = g.isEmpty || g.count === 1;
+                return g;
+            });
+
+            // Sortieren: Nicht-leere Gruppen nach Häufigkeit absteigend, leere nach unten
+            groups.sort((a, b) => {
+                if (a.isEmpty !== b.isEmpty) return a.isEmpty ? 1 : -1;
+                if (b.count !== a.count) return b.count - a.count;
+                return a.label.localeCompare(b.label, 'de');
+            });
+
+            // Mehrheit bestimmen (nur unter nicht-leeren Antworten mit mindestens 2 Nennungen)
+            const nonEmptyCounts = groups.filter(g => !g.isEmpty).map(g => g.count);
+            const maxCount = nonEmptyCounts.length ? Math.max(...nonEmptyCounts) : 0;
+            groups.forEach(g => {
+                g.isMajority = !g.isEmpty && maxCount >= 2 && g.count === maxCount;
+            });
+
+            return groups;
+        }
+
+        // ============================================================
+        // NETZWERK (PEERJS)
+        // ============================================================
         function createRoom() {
             const nameInput = document.getElementById('inputName').value.trim();
             if (!nameInput) {
-                showMessage('Bitte gib zuerst deinen Namen ein.', true);
+                showMessage('Bitte gib zuerst deinen Namen ein.');
                 return;
             }
+            showMessage('');
             myName = nameInput;
             isHost = true;
             roomCode = generateRoomCode();
-            myId = 'host';
-
-            document.getElementById('btnCreateRoom').disabled = true;
-            setStatus('Erstelle Raum...');
+            setStatus('Raum wird erstellt …');
 
             try {
-                peer = new Peer(PEER_PREFIX + roomCode);
-            } catch (err) {
-                document.getElementById('btnCreateRoom').disabled = false;
-                showMessage('PeerJS konnte nicht gestartet werden.', true);
-                return;
-            }
+                if (peer) peer.destroy();
+                peer = new Peer(ROOM_PREFIX + roomCode);
 
-            peer.on('open', () => {
-                gameState.players = [{ id: myId, name: myName, readyQuestion: false, readyAnswer: false }];
-                document.getElementById('roomBadge').classList.remove('hidden');
-                document.getElementById('roomCodeDisplay').textContent = roomCode;
-                document.getElementById('shareLinkText').textContent = getShareUrl();
-                setStatus('Verbunden als Host');
-                renderState();
-            });
-
-            peer.on('connection', (conn) => {
-                conn.on('data', (msg) => handleHostMessage(conn, msg));
-                conn.on('close', () => {
-                    const pid = conn._playerId;
-                    if (pid) {
-                        delete clientConns[pid];
-                        gameState.players = gameState.players.filter(p => p.id !== pid);
-                        broadcastState();
-                    }
+                peer.on('open', id => {
+                    myId = id;
+                    state = {
+                        phase: 'lobby',
+                        players: [{ id: myId, name: myName, isHost: true }],
+                        questions: [],
+                        questionSubmitted: {},
+                        answers: {},
+                        answerSubmitted: {},
+                        merges: {},
+                        answerEndsAt: null,
+                        revealIndex: 0
+                    };
+                    document.getElementById('roomCodeDisplay').textContent = roomCode;
+                    document.getElementById('roomBadge').classList.remove('hidden');
+                    setStatus('Host • Verbunden');
+                    renderState();
                 });
-            });
 
-            peer.on('error', (err) => {
-                document.getElementById('btnCreateRoom').disabled = false;
-                setStatus('Verbindungsfehler');
-                showMessage('Fehler beim Verbinden: ' + (err.message || err.type), true);
-            });
+                peer.on('connection', conn => {
+                    conn.on('data', data => handleHostIncoming(conn, data));
+                    conn.on('close', () => {
+                        delete clientConns[conn.peer];
+                        state.players = state.players.filter(p => p.id !== conn.peer);
+                        broadcastState();
+                    });
+                    conn.on('error', err => console.warn('Client-Verbindungsfehler:', err));
+                });
+
+                peer.on('error', err => {
+                    console.error('Peer-Fehler (Host):', err);
+                    showMessage('Verbindungsfehler beim Erstellen des Raums. Bitte Seite neu laden und nochmal versuchen.');
+                    setStatus('Fehler');
+                });
+            } catch (err) {
+                console.error(err);
+                showMessage('PeerJS konnte nicht gestartet werden.');
+            }
         }
 
-        // ==================== RAUM BEITRETEN (CLIENT) ====================
         function joinRoom() {
             const nameInput = document.getElementById('inputName').value.trim();
             const codeInput = document.getElementById('inputRoomCode').value.trim().toUpperCase();
             if (!nameInput) {
-                showMessage('Bitte gib zuerst deinen Namen ein.', true);
+                showMessage('Bitte gib zuerst deinen Namen ein.');
                 return;
             }
             if (codeInput.length !== 4) {
-                showMessage('Bitte gib einen gültigen 4-stelligen Raumcode ein.', true);
+                showMessage('Bitte gib einen 4-stelligen Raumcode ein.');
                 return;
             }
-
+            showMessage('');
             myName = nameInput;
-            roomCode = codeInput;
             isHost = false;
-            myId = 'p-' + Math.random().toString(36).slice(2, 9);
-
-            document.getElementById('btnJoinRoom').disabled = true;
-            setStatus('Verbinde mit Raum ' + roomCode + '...');
+            roomCode = codeInput;
+            setStatus('Verbinde mit Raum ' + roomCode + ' …');
 
             try {
+                if (peer) peer.destroy();
                 peer = new Peer();
+
+                peer.on('open', id => {
+                    myId = id;
+                    hostConn = peer.connect(ROOM_PREFIX + roomCode, { reliable: true });
+
+                    hostConn.on('open', () => {
+                        document.getElementById('roomCodeDisplay').textContent = roomCode;
+                        document.getElementById('roomBadge').classList.remove('hidden');
+                        setStatus('Verbunden');
+                        hostConn.send({ type: 'join', id: myId, name: myName });
+                    });
+
+                    hostConn.on('data', data => {
+                        if (data && data.type === 'state') {
+                            state = data.state;
+                            renderState();
+                        }
+                    });
+
+                    hostConn.on('close', () => {
+                        showMessage('Verbindung zum Host wurde getrennt.');
+                        setStatus('Getrennt');
+                    });
+
+                    hostConn.on('error', err => {
+                        console.error('Host-Verbindungsfehler:', err);
+                        showMessage('Konnte Raum ' + roomCode + ' nicht erreichen.');
+                    });
+                });
+
+                peer.on('error', err => {
+                    console.error('Peer-Fehler (Client):', err);
+                    showMessage('Raum ' + roomCode + ' wurde nicht gefunden.');
+                    setStatus('Fehler');
+                });
             } catch (err) {
-                document.getElementById('btnJoinRoom').disabled = false;
-                showMessage('PeerJS konnte nicht gestartet werden.', true);
-                return;
+                console.error(err);
+                showMessage('Verbindung konnte nicht aufgebaut werden.');
             }
-
-            peer.on('open', () => {
-                hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
-
-                hostConn.on('open', () => {
-                    document.getElementById('roomBadge').classList.remove('hidden');
-                    document.getElementById('roomCodeDisplay').textContent = roomCode;
-                    document.getElementById('shareLinkText').textContent = getShareUrl();
-                    setStatus('Verbunden mit Raum ' + roomCode);
-                    hostConn.send({ type: 'join', playerId: myId, name: myName });
-                });
-
-                hostConn.on('data', (msg) => {
-                    if (msg && msg.type === 'state') {
-                        gameState = msg.state;
-                        renderState();
-                    }
-                });
-
-                hostConn.on('close', () => {
-                    setStatus('Verbindung zum Host getrennt');
-                    showMessage('Der Host hat die Verbindung beendet.', true);
-                });
-
-                hostConn.on('error', () => {
-                    document.getElementById('btnJoinRoom').disabled = false;
-                    showMessage('Konnte Raum ' + roomCode + ' nicht erreichen.', true);
-                });
-            });
-
-            peer.on('error', () => {
-                document.getElementById('btnJoinRoom').disabled = false;
-                setStatus('Verbindungsfehler');
-                showMessage('Raum ' + roomCode + ' wurde nicht gefunden.', true);
-            });
         }
 
-        // ==================== KOMMUNIKATION (HOST) ====================
+        function sendToHost(payload) {
+            if (isHost) {
+                handleHostIncoming({ peer: myId }, payload);
+            } else if (hostConn && hostConn.open) {
+                hostConn.send(payload);
+            } else {
+                showMessage('Keine Verbindung zum Host.');
+            }
+        }
+
         function broadcastState() {
-            const payload = { type: 'state', state: gameState };
+            if (!isHost) return;
+            const packet = { type: 'state', state };
             Object.values(clientConns).forEach(conn => {
                 try {
-                    if (conn.open) conn.send(payload);
-                } catch (e) { /* Ignoriere geschlossene Verbindung */ }
+                    if (conn && conn.open) conn.send(packet);
+                } catch (err) {
+                    console.warn('Fehler beim Senden an Client:', err);
+                }
             });
             renderState();
         }
 
-        function handleHostMessage(conn, msg) {
-            if (!msg || !msg.type) return;
+        function handleHostIncoming(conn, data) {
+            if (!isHost || !data || !data.type) return;
 
-            if (msg.type === 'join') {
-                conn._playerId = msg.playerId;
-                clientConns[msg.playerId] = conn;
-                const existing = gameState.players.find(p => p.id === msg.playerId);
+            if (data.type === 'join') {
+                clientConns[conn.peer] = conn;
+                const existing = state.players.find(p => p.id === data.id);
                 if (!existing) {
-                    gameState.players.push({
-                        id: msg.playerId,
-                        name: String(msg.name || 'Spieler').slice(0, 20),
-                        readyQuestion: false,
-                        readyAnswer: false
-                    });
+                    state.players.push({ id: data.id, name: String(data.name).slice(0, 20), isHost: false });
+                } else {
+                    existing.name = String(data.name).slice(0, 20);
                 }
                 broadcastState();
-            } else if (msg.type === 'submitQuestion') {
-                hostProcessQuestion(msg.playerId, msg.text);
-            } else if (msg.type === 'submitAnswers') {
-                hostProcessAnswers(msg.playerId, msg.answers || {});
-            }
-        }
-
-        // ==================== SPIELABLAUF: HOST-AKTIONEN ====================
-        function hostStartQuestions() {
-            if (!isHost) return;
-            gameState.settings.durationSec = parseInt(document.getElementById('selectTimer').value, 10) || 120;
-            gameState.settings.stressMode = document.getElementById('chkStressMode').checked;
-            gameState.phase = 'questions';
-            gameState.questions = [];
-            gameState.answers = {};
-            gameState.endsAt = null;
-            gameState.revealIndex = 0;
-            gameState.players.forEach(p => {
-                p.readyQuestion = false;
-                p.readyAnswer = false;
-            });
-            stressTriggered = false;
-            myQuestionSubmitted = false;
-            myAnswersSubmitted = false;
-            broadcastState();
-        }
-
-        function hostProcessQuestion(playerId, text) {
-            if (gameState.phase !== 'questions') return;
-            const player = gameState.players.find(p => p.id === playerId);
-            const cleanText = String(text || '').trim();
-            if (!player || !cleanText || player.readyQuestion) return;
-
-            player.readyQuestion = true;
-            gameState.questions.push({
-                id: 'q-' + (gameState.questions.length + 1),
-                authorName: player.name,
-                text: cleanText
-            });
-
-            if (gameState.players.every(p => p.readyQuestion)) {
-                hostStartAnswering();
-            } else {
-                broadcastState();
-            }
-        }
-
-        function hostStartAnswering() {
-            if (!isHost) return;
-            if (gameState.questions.length === 0) {
-                const randomQ = SAMPLE_QUESTIONS[Math.floor(Math.random() * SAMPLE_QUESTIONS.length)];
-                gameState.questions.push({ id: 'q-1', authorName: 'Zufall', text: randomQ });
-            }
-            gameState.phase = 'answering';
-            gameState.answers = {};
-            gameState.players.forEach(p => { p.readyAnswer = false; });
-            stressTriggered = false;
-            myAnswersSubmitted = false;
-            gameState.endsAt = Date.now() + gameState.settings.durationSec * 1000;
-            broadcastState();
-        }
-
-        function hostProcessAnswers(playerId, answersObj) {
-            if (gameState.phase !== 'answering') return;
-            const player = gameState.players.find(p => p.id === playerId);
-            if (!player) return;
-
-            gameState.answers[playerId] = answersObj;
-            player.readyAnswer = true;
-
-            // Stadt-Land-Fluss-Stressmodus: erster "Fertig"-Klick verkürzt auf 10 Sek.
-            if (gameState.settings.stressMode && !stressTriggered) {
-                const tenSecFromNow = Date.now() + 10000;
-                if (gameState.endsAt && tenSecFromNow < gameState.endsAt) {
-                    gameState.endsAt = tenSecFromNow;
+            } else if (data.type === 'submitQuestion') {
+                const qText = String(data.text || '').trim().slice(0, 120);
+                if (!qText || state.questionSubmitted[data.id]) return;
+                state.questions.push({ text: qText, byId: data.id });
+                state.questionSubmitted[data.id] = true;
+                if (state.players.every(p => state.questionSubmitted[p.id])) {
+                    startAnswerPhaseInternal();
+                } else {
+                    broadcastState();
                 }
-                stressTriggered = true;
+            } else if (data.type === 'submitAnswers') {
+                state.answers[data.id] = Array.isArray(data.answers) ? data.answers : [];
+                state.answerSubmitted[data.id] = true;
+                if (state.players.every(p => state.answerSubmitted[p.id])) {
+                    startRevealPhaseInternal();
+                } else {
+                    broadcastState();
+                }
+            }
+        }
+
+        // ============================================================
+        // SPIELABLAUF (HOST-AKTIONEN)
+        // ============================================================
+        function hostStartQuestionPhase() {
+            if (!isHost) return;
+            state.phase = 'question';
+            state.questions = [];
+            state.questionSubmitted = {};
+            state.answers = {};
+            state.answerSubmitted = {};
+            state.merges = {};
+            state.answerEndsAt = null;
+            state.revealIndex = 0;
+            mergeSelectedKey = null;
+            broadcastState();
+        }
+
+        function hostStartQuickRound() {
+            if (!isHost) return;
+            const shuffled = [...SAMPLE_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 5);
+            state.questions = shuffled.map(text => ({ text, byId: 'system' }));
+            state.questionSubmitted = {};
+            state.answers = {};
+            state.answerSubmitted = {};
+            state.merges = {};
+            state.revealIndex = 0;
+            mergeSelectedKey = null;
+            startAnswerPhaseInternal();
+        }
+
+        function startAnswerPhaseInternal() {
+            if (state.questions.length === 0) {
+                state.questions = [{ text: SAMPLE_QUESTIONS[0], byId: 'system' }];
+            }
+            state.phase = 'answer';
+            state.answers = {};
+            state.answerSubmitted = {};
+            state.answerEndsAt = Date.now() + ANSWER_TIME_SECONDS * 1000;
+            broadcastState();
+        }
+
+        function hostStartAnswerPhase() {
+            if (!isHost) return;
+            startAnswerPhaseInternal();
+        }
+
+        function startRevealPhaseInternal() {
+            state.phase = 'reveal';
+            state.revealIndex = 0;
+            state.answerEndsAt = null;
+            mergeSelectedKey = null;
+            broadcastState();
+        }
+
+        function hostStartRevealPhase() {
+            if (!isHost) return;
+            startRevealPhaseInternal();
+        }
+
+        // Host legt zwei Antwort-Gruppen per Tipp zusammen
+        function hostHandleMergeTap(clickedKey) {
+            if (!isHost || state.phase !== 'reveal') return;
+            if (!mergeSelectedKey) {
+                mergeSelectedKey = clickedKey;
+                renderReveal();
+                return;
+            }
+            if (mergeSelectedKey === clickedKey) {
+                mergeSelectedKey = null;
+                renderReveal();
+                return;
             }
 
-            if (gameState.players.every(p => p.readyAnswer)) {
-                hostStartReveal();
+            const qIdx = state.revealIndex;
+            if (!state.merges) state.merges = {};
+            if (!state.merges[qIdx]) state.merges[qIdx] = {};
+
+            // Zweite angetippte Gruppe wird in erste zusammengelegt (oder umgekehrt, solange nicht __EMPTY__)
+            const targetKey = clickedKey === '__EMPTY__' ? mergeSelectedKey : clickedKey;
+            const sourceKey = clickedKey === '__EMPTY__' ? '__EMPTY__' : mergeSelectedKey;
+
+            state.merges[qIdx][sourceKey] = targetKey;
+            mergeSelectedKey = null;
+            broadcastState();
+        }
+
+        function cancelMergeSelection() {
+            mergeSelectedKey = null;
+            renderReveal();
+        }
+
+        function hostResetMergesForCurrentQuestion() {
+            if (!isHost || state.phase !== 'reveal') return;
+            if (state.merges && state.merges[state.revealIndex]) {
+                delete state.merges[state.revealIndex];
+            }
+            mergeSelectedKey = null;
+            broadcastState();
+        }
+
+        function hostNextReveal() {
+            if (!isHost) return;
+            mergeSelectedKey = null;
+            if (state.revealIndex + 1 < state.questions.length) {
+                state.revealIndex++;
             } else {
-                broadcastState();
+                state.phase = 'summary';
             }
-        }
-
-        function hostStartReveal() {
-            if (!isHost) return;
-            gameState.phase = 'reveal';
-            gameState.revealIndex = 0;
-            gameState.endsAt = null;
             broadcastState();
         }
 
-        function hostRevealStep(delta) {
+        function hostBackToLobby() {
             if (!isHost) return;
-            const nextIndex = gameState.revealIndex + delta;
-            if (nextIndex < 0) return;
-            if (nextIndex >= gameState.questions.length) {
-                gameState.phase = 'summary';
+            state.phase = 'lobby';
+            state.questions = [];
+            state.questionSubmitted = {};
+            state.answers = {};
+            state.answerSubmitted = {};
+            state.merges = {};
+            state.answerEndsAt = null;
+            state.revealIndex = 0;
+            mergeSelectedKey = null;
+            broadcastState();
+        }
+
+        // ============================================================
+        // SPIELER-AKTIONEN
+        // ============================================================
+        function copyShareLink() {
+            const url = buildShareUrl();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    showMessage('Link kopiert! Einfach in die Gruppe schicken.');
+                    setTimeout(() => showMessage(''), 2500);
+                }).catch(() => showMessage('Link: ' + url));
             } else {
-                gameState.revealIndex = nextIndex;
+                showMessage('Link: ' + url);
             }
-            broadcastState();
         }
 
-        function hostResetToLobby() {
-            if (!isHost) return;
-            gameState.phase = 'lobby';
-            gameState.questions = [];
-            gameState.answers = {};
-            gameState.endsAt = null;
-            gameState.revealIndex = 0;
-            gameState.players.forEach(p => {
-                p.readyQuestion = false;
-                p.readyAnswer = false;
-            });
-            myQuestionSubmitted = false;
-            myAnswersSubmitted = false;
-            broadcastState();
+        function buildShareUrl() {
+            return window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(roomCode);
         }
 
-        // ==================== EIGENE AKTIONEN (SPIELER) ====================
         function fillRandomQuestion() {
             const q = SAMPLE_QUESTIONS[Math.floor(Math.random() * SAMPLE_QUESTIONS.length)];
             document.getElementById('inputQuestion').value = q;
@@ -695,276 +818,257 @@
         function submitQuestion() {
             const text = document.getElementById('inputQuestion').value.trim();
             if (!text) {
-                showMessage('Bitte schreibe eine Frage oder nutze „Zufallsfrage“.', true);
+                showMessage('Bitte gib eine Frage ein oder nutze „Zufallsfrage“.');
                 return;
             }
-            myQuestionSubmitted = true;
-            document.getElementById('btnSubmitQuestion').disabled = true;
-            document.getElementById('inputQuestion').disabled = true;
-            document.getElementById('questionSubmittedNote').classList.remove('hidden');
+            showMessage('');
+            sendToHost({ type: 'submitQuestion', id: myId, text });
+            document.getElementById('inputQuestion').value = '';
+        }
 
-            if (isHost) {
-                hostProcessQuestion(myId, text);
-            } else if (hostConn && hostConn.open) {
-                hostConn.send({ type: 'submitQuestion', playerId: myId, text });
+        function submitAnswers() {
+            const inputs = document.querySelectorAll('#answerInputsList input[data-q-index]');
+            const answers = state.questions.map((_, idx) => {
+                const el = Array.from(inputs).find(i => Number(i.dataset.qIndex) === idx);
+                return el ? el.value.trim() : '';
+            });
+            sendToHost({ type: 'submitAnswers', id: myId, answers });
+        }
+
+        // ============================================================
+        // RENDERING
+        // ============================================================
+        function renderState() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            if (state.phase === 'lobby') {
+                showView('viewLobby');
+                renderLobby();
+            } else if (state.phase === 'question') {
+                showView('viewSubmitQuestion');
+                renderQuestionPhase();
+            } else if (state.phase === 'answer') {
+                showView('viewAnswer');
+                renderAnswerPhase();
+                startTimerTick();
+            } else if (state.phase === 'reveal') {
+                showView('viewReveal');
+                renderReveal();
+            } else if (state.phase === 'summary') {
+                showView('viewSummary');
+                renderSummary();
             }
         }
 
-        function collectCurrentAnswers() {
-            const answers = {};
-            gameState.questions.forEach((_, idx) => {
-                const el = document.getElementById('answer-input-' + idx);
-                answers[idx] = el ? el.value.trim() : '';
-            });
-            return answers;
+        function renderLobby() {
+            document.getElementById('shareLinkText').textContent = '?room=' + roomCode;
+            document.getElementById('lobbyPlayerCount').textContent = state.players.length;
+            const list = document.getElementById('lobbyPlayerList');
+            list.innerHTML = state.players.map(p => `
+                <li class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/80 border border-stone-200">
+                    <span class="font-semibold text-stone-900">${escapeHtml(p.name)} ${p.id === myId ? '<span class="text-xs text-stone-500">(du)</span>' : ''}</span>
+                    ${p.isHost ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">Host</span>' : ''}
+                </li>
+            `).join('');
+
+            document.getElementById('lobbyHostControls').classList.toggle('hidden', !isHost);
+            document.getElementById('lobbyClientWait').classList.toggle('hidden', isHost);
         }
 
-        function submitAnswers(fromTimer = false) {
-            if (myAnswersSubmitted) return;
-            myAnswersSubmitted = true;
+        function renderQuestionPhase() {
+            const doneCount = state.players.filter(p => state.questionSubmitted[p.id]).length;
+            document.getElementById('questionProgressText').textContent = `${doneCount}/${state.players.length}`;
 
-            const answers = collectCurrentAnswers();
-            document.getElementById('btnSubmitAnswers').disabled = true;
-            document.getElementById('btnSubmitAnswers').classList.add('opacity-50');
-            document.getElementById('answersSubmittedNote').classList.remove('hidden');
+            const iSubmitted = Boolean(state.questionSubmitted[myId]);
+            document.getElementById('questionFormArea').classList.toggle('hidden', iSubmitted);
+            document.getElementById('questionSubmittedNotice').classList.toggle('hidden', !iSubmitted);
 
-            gameState.questions.forEach((_, idx) => {
-                const el = document.getElementById('answer-input-' + idx);
-                if (el) el.disabled = true;
-            });
+            document.getElementById('questionStatusList').innerHTML = state.players.map(p => `
+                <li class="flex items-center justify-between">
+                    <span>${escapeHtml(p.name)}</span>
+                    <span>${state.questionSubmitted[p.id] ? '✅ eingereicht' : '…'}</span>
+                </li>
+            `).join('');
 
-            if (isHost) {
-                hostProcessAnswers(myId, answers);
-            } else if (hostConn && hostConn.open) {
-                hostConn.send({ type: 'submitAnswers', playerId: myId, answers });
+            document.getElementById('btnHostForceAnswer').classList.toggle('hidden', !isHost || doneCount === 0);
+        }
+
+        function renderAnswerPhase() {
+            const doneCount = state.players.filter(p => state.answerSubmitted[p.id]).length;
+            document.getElementById('answerProgressText').textContent = `${doneCount}/${state.players.length} fertig`;
+
+            const listEl = document.getElementById('answerInputsList');
+            const iSubmitted = Boolean(state.answerSubmitted[myId]);
+
+            // Nur neu bauen, wenn Anzahl der Fragen nicht passt (damit getippte Eingaben erhalten bleiben)
+            if (listEl.dataset.renderedCount !== String(state.questions.length)) {
+                listEl.innerHTML = state.questions.map((q, idx) => `
+                    <div class="space-y-1">
+                        <label class="block text-sm font-bold text-stone-800">${idx + 1}. ${escapeHtml(q.text)}</label>
+                        <input data-q-index="${idx}" type="text" maxlength="60" placeholder="Deine Antwort …"
+                            class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-base focus:outline-none focus:border-amber-500">
+                    </div>
+                `).join('');
+                listEl.dataset.renderedCount = String(state.questions.length);
             }
 
-            if (fromTimer) {
-                showMessage('Zeit abgelaufen – deine Antworten wurden automatisch abgeschickt!');
-            }
+            Array.from(listEl.querySelectorAll('input')).forEach(inp => {
+                inp.disabled = iSubmitted;
+            });
+
+            document.getElementById('btnSubmitAnswers').classList.toggle('hidden', iSubmitted);
+            document.getElementById('answersSubmittedNotice').classList.toggle('hidden', !iSubmitted);
+
+            document.getElementById('answerStatusList').innerHTML = state.players.map(p => `
+                <li class="flex items-center justify-between">
+                    <span>${escapeHtml(p.name)}</span>
+                    <span>${state.answerSubmitted[p.id] ? '✅ fertig' : 'tippt …'}</span>
+                </li>
+            `).join('');
+
+            document.getElementById('btnHostForceReveal').classList.toggle('hidden', !isHost);
         }
 
-        // ==================== AUSWERTUNG & TRINKREGELN ====================
-        function evaluateQuestion(qIdx) {
-            const groups = {}; // normalized -> { label, players: [] }
-            const emptyPlayers = [];
-
-            gameState.players.forEach(p => {
-                const raw = (gameState.answers[p.id] && gameState.answers[p.id][qIdx]) || '';
-                const norm = normalizeAnswer(raw);
-                if (!norm) {
-                    emptyPlayers.push(p);
-                    return;
-                }
-                if (!groups[norm]) {
-                    groups[norm] = { label: raw.trim(), players: [] };
-                }
-                groups[norm].players.push(p);
-            });
-
-            const sortedGroups = Object.values(groups).sort((a, b) => b.players.length - a.players.length);
-            const maxCount = sortedGroups.length > 0 ? sortedGroups[0].players.length : 0;
-
-            return { sortedGroups, maxCount, emptyPlayers };
-        }
-
-        function computeRoundSummary() {
-            const stats = {};
-            gameState.players.forEach(p => {
-                stats[p.id] = { id: p.id, name: p.name, points: 0, loners: 0, shots: 0, reasons: [] };
-            });
-
-            // 1. Punkte (Mehrheit) & Einzelgänger zählen
-            gameState.questions.forEach((_, qIdx) => {
-                const { sortedGroups, maxCount, emptyPlayers } = evaluateQuestion(qIdx);
-
-                sortedGroups.forEach(g => {
-                    if (g.players.length === maxCount && maxCount > 1) {
-                        g.players.forEach(p => { stats[p.id].points += 1; });
-                    }
-                    if (g.players.length === 1) {
-                        g.players.forEach(p => { stats[p.id].loners += 1; });
-                    }
-                });
-
-                // Leer abgegeben zählt ebenfalls als Einzelgänger
-                emptyPlayers.forEach(p => { stats[p.id].loners += 1; });
-            });
-
-            const list = Object.values(stats);
-            const minPoints = list.length > 0 ? Math.min(...list.map(s => s.points)) : 0;
-
-            // 2. Trinkregeln anwenden
-            list.forEach(s => {
-                // Regel A: Minderheit am Rundenende (wenigste Mehrheits-Treffer)
-                if (list.length > 1 && s.points === minPoints) {
-                    s.shots += 1;
-                    s.reasons.push('Minderheit');
-                }
-                // Regel B: Pro 2x Einzelgänger = 1 Kurzer
-                const lonerShots = Math.floor(s.loners / 2);
-                if (lonerShots > 0) {
-                    s.shots += lonerShots;
-                    s.reasons.push(`${s.loners}× Einzelgänger`);
-                }
-            });
-
-            return list.sort((a, b) => b.points - a.points || a.shots - b.shots);
-        }
-
-        // ==================== TIMER ====================
-        function syncTimer() {
-            clearInterval(timerInterval);
-            if (gameState.phase !== 'answering' || !gameState.endsAt) return;
-
+        function startTimerTick() {
             const update = () => {
-                const remainingMs = Math.max(0, gameState.endsAt - Date.now());
-                const totalSec = Math.ceil(remainingMs / 1000);
-                const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
-                const sec = String(totalSec % 60).padStart(2, '0');
-                const el = document.getElementById('timerDisplay');
-                el.textContent = `${min}:${sec}`;
-                el.classList.toggle('text-rose-600', totalSec <= 10);
-                el.classList.toggle('text-amber-700', totalSec > 10);
-
-                if (remainingMs <= 0) {
-                    clearInterval(timerInterval);
-                    if (!myAnswersSubmitted) {
-                        submitAnswers(true);
-                    }
-                    if (isHost) {
-                        setTimeout(() => {
-                            if (gameState.phase === 'answering') hostStartReveal();
-                        }, 800);
-                    }
+                if (!state.answerEndsAt) return;
+                const remainingSec = Math.max(0, Math.ceil((state.answerEndsAt - Date.now()) / 1000));
+                const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+                const s = String(remainingSec % 60).padStart(2, '0');
+                document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+                if (remainingSec === 0 && isHost && state.phase === 'answer') {
+                    startRevealPhaseInternal();
                 }
             };
-
             update();
-            timerInterval = setInterval(update, 250);
+            timerInterval = setInterval(update, 500);
         }
 
-        // ==================== RENDERING ====================
-        function renderState() {
-            const phase = gameState.phase;
-            const phaseChanged = phase !== lastRenderedPhase;
-            lastRenderedPhase = phase;
+        function renderReveal() {
+            const qIdx = state.revealIndex;
+            const q = state.questions[qIdx];
+            if (!q) return;
 
-            if (phase === 'lobby') {
-                showOnlyView('viewLobby');
-                document.getElementById('lobbyPlayerCount').textContent = gameState.players.length;
-                document.getElementById('lobbyPlayerList').innerHTML = gameState.players
-                    .map(p => `<li class="flex items-center justify-between py-1 border-b border-stone-200/70 last:border-0">
-                        <span class="font-medium">${escapeHtml(p.name)}${p.id === myId ? ' <span class="text-xs text-amber-700">(Du)</span>' : ''}</span>
-                        ${p.id === 'host' ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-950">Host</span>' : ''}
-                    </li>`).join('');
-                document.getElementById('hostLobbyControls').classList.toggle('hidden', !isHost);
-                document.getElementById('clientLobbyWait').classList.toggle('hidden', isHost);
-            } else if (phase === 'questions') {
-                showOnlyView('viewQuestions');
-                if (phaseChanged) {
-                    document.getElementById('inputQuestion').value = '';
-                    document.getElementById('inputQuestion').disabled = false;
-                    document.getElementById('btnSubmitQuestion').disabled = false;
-                    document.getElementById('questionSubmittedNote').classList.add('hidden');
-                }
-                const readyCount = gameState.players.filter(p => p.readyQuestion).length;
-                document.getElementById('questionsReadyCount').textContent = `${readyCount}/${gameState.players.length}`;
-                document.getElementById('questionsPlayerList').innerHTML = gameState.players
-                    .map(p => `<li class="flex items-center justify-between py-1">
-                        <span>${escapeHtml(p.name)}</span>
-                        <span class="${p.readyQuestion ? 'text-emerald-700 font-bold' : 'text-stone-400'}">${p.readyQuestion ? '✓ Eingereicht' : '...'}</span>
-                    </li>`).join('');
-                document.getElementById('btnHostForceAnswer').classList.toggle('hidden', !isHost);
-            } else if (phase === 'answering') {
-                showOnlyView('viewAnswering');
-                if (phaseChanged) {
-                    document.getElementById('btnSubmitAnswers').disabled = false;
-                    document.getElementById('btnSubmitAnswers').classList.remove('opacity-50');
-                    document.getElementById('answersSubmittedNote').classList.add('hidden');
-                    document.getElementById('questionsSheet').innerHTML = gameState.questions.map((q, idx) => `
-                        <div class="pub-card rounded-2xl p-3.5 space-y-2">
-                            <label class="block text-sm font-bold text-stone-900">
-                                ${idx + 1}. ${escapeHtml(q.text)}
-                            </label>
-                            <input id="answer-input-${idx}" type="text" maxlength="60" placeholder="Deine Antwort..."
-                                class="w-full bg-white border border-amber-400/60 rounded-xl px-3 py-2 text-base focus:outline-none focus:border-amber-600">
-                        </div>
-                    `).join('');
-                }
-                const readyCount = gameState.players.filter(p => p.readyAnswer).length;
-                document.getElementById('answersReadyCount').textContent = `${readyCount}/${gameState.players.length}`;
-                syncTimer();
-            } else if (phase === 'reveal') {
-                clearInterval(timerInterval);
-                showOnlyView('viewReveal');
-                const idx = Math.min(gameState.revealIndex, gameState.questions.length - 1);
-                const q = gameState.questions[idx];
-                document.getElementById('revealProgress').textContent = `${idx + 1}/${gameState.questions.length}`;
-                document.getElementById('revealAuthor').textContent = q ? `von ${q.authorName}` : '';
-                document.getElementById('revealQuestionText').textContent = q ? q.text : '';
+            document.getElementById('revealStepText').textContent = `Frage ${qIdx + 1} von ${state.questions.length}`;
+            document.getElementById('revealQuestionText').textContent = q.text;
+            document.getElementById('revealHostBadge').classList.toggle('hidden', !isHost);
 
-                const { sortedGroups, maxCount, emptyPlayers } = evaluateQuestion(idx);
-                let html = sortedGroups.map(g => {
-                    const isMajority = g.players.length === maxCount && maxCount > 1;
-                    const isLoner = g.players.length === 1;
-                    return `<div class="p-3 rounded-xl border ${isMajority ? 'bg-emerald-100/90 border-emerald-500' : 'bg-white/90 border-stone-300'}">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-stone-900">${escapeHtml(g.label)}</span>
-                            <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${isMajority ? 'bg-emerald-600 text-white' : (isLoner ? 'bg-rose-100 text-rose-800' : 'bg-stone-200 text-stone-700')}">
-                                ${g.players.length}×${isMajority ? ' Mehrheit' : (isLoner ? ' (Einzelgänger)' : '')}
-                            </span>
-                        </div>
-                        <div class="text-xs text-stone-600 mt-1">${g.players.map(p => escapeHtml(p.name)).join(', ')}</div>
-                    </div>`;
-                }).join('');
-
-                if (emptyPlayers.length > 0) {
-                    html += `<div class="p-3 rounded-xl border border-rose-300 bg-rose-50/90">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-rose-900 italic">Keine Antwort</span>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-900">(Einzelgänger)</span>
-                        </div>
-                        <div class="text-xs text-rose-700 mt-1">${emptyPlayers.map(p => escapeHtml(p.name)).join(', ')}</div>
-                    </div>`;
-                }
-
-                document.getElementById('revealResultsList').innerHTML = html || '<p class="text-sm text-stone-500">Keine Antworten vorhanden.</p>';
-                document.getElementById('hostRevealControls').classList.toggle('hidden', !isHost);
-                document.getElementById('clientRevealWait').classList.toggle('hidden', isHost);
-                const nextBtn = document.getElementById('btnHostNextReveal');
-                nextBtn.textContent = (idx + 1 >= gameState.questions.length) ? 'Zur Auswertung →' : 'Nächste Frage →';
-            } else if (phase === 'summary') {
-                clearInterval(timerInterval);
-                showOnlyView('viewSummary');
-                const summary = computeRoundSummary();
-                document.getElementById('summaryScoresList').innerHTML = summary.map(s => `
-                    <li class="flex items-center justify-between gap-2 p-3 rounded-xl border ${s.shots > 0 ? 'bg-rose-50/95 border-rose-300' : 'bg-emerald-50/95 border-emerald-300'}">
-                        <div>
-                            <div class="font-bold text-stone-900">${escapeHtml(s.name)}${s.id === myId ? ' <span class="text-xs text-amber-700">(Du)</span>' : ''}</div>
-                            <div class="text-xs text-stone-600">${s.points} Mehrheits-Treffer · ${s.loners}× Einzelgänger</div>
-                        </div>
-                        <div class="text-right">
-                            ${s.shots > 0
-                                ? `<div class="font-extrabold text-rose-700">${s.shots} ${s.shots === 1 ? 'Kurzer' : 'Kurze'} 🥃</div>
-                                   <div class="text-[11px] text-rose-600">${s.reasons.join(' + ')}</div>`
-                                : `<div class="font-extrabold text-emerald-700">Sicher! ✓</div>`}
-                        </div>
-                    </li>
-                `).join('');
-                document.getElementById('btnHostNewRound').classList.toggle('hidden', !isHost);
-                document.getElementById('clientSummaryWait').classList.toggle('hidden', isHost);
+            // Host-Hinweis zum Zusammenlegen
+            const mergeHintBar = document.getElementById('mergeHintBar');
+            const mergeHintText = document.getElementById('mergeHintText');
+            const btnCancelMerge = document.getElementById('btnCancelMerge');
+            mergeHintBar.classList.toggle('hidden', !isHost);
+            if (mergeSelectedKey) {
+                mergeHintText.textContent = 'Jetzt die 2. Antwort antippen, mit der zusammengelegt werden soll …';
+                btnCancelMerge.classList.remove('hidden');
+            } else {
+                mergeHintText.textContent = 'Tippe 2 Antworten nacheinander an, um sie zusammenzulegen.';
+                btnCancelMerge.classList.add('hidden');
             }
+
+            const hasMerges = Boolean(state.merges?.[qIdx] && Object.keys(state.merges[qIdx]).length > 0);
+            document.getElementById('btnResetMerges').classList.toggle('hidden', !isHost || !hasMerges);
+
+            // Gruppen berechnen & rendern
+            const groups = computeQuestionGroups(qIdx);
+            const listEl = document.getElementById('revealGroupsList');
+            listEl.innerHTML = groups.map(g => {
+                const isSelected = mergeSelectedKey === g.key;
+                const names = g.players.map(p => escapeHtml(p.name)).join(', ');
+
+                let cardClasses = 'bg-white border-stone-200 text-stone-900';
+                let badgeHtml = '';
+
+                if (g.isMajority) {
+                    cardClasses = 'bg-emerald-50 border-emerald-400 text-emerald-950';
+                    badgeHtml = '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-200 text-emerald-950">Mehrheit (+1)</span>';
+                } else if (g.isLoneWolf) {
+                    cardClasses = 'bg-rose-50 border-rose-300 text-rose-950';
+                    badgeHtml = '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-200 text-rose-950">Einzelgänger</span>';
+                }
+
+                if (isSelected) {
+                    cardClasses = 'bg-amber-100 border-amber-500 ring-2 ring-amber-400 text-amber-950';
+                }
+
+                const clickableAttr = isHost ? `onclick="hostHandleMergeTap('${escapeHtml(g.key).replace(/'/g, "\\'")}')"` : '';
+                const cursorClass = isHost ? 'cursor-pointer hover:brightness-95 active:scale-[0.99] transition' : '';
+
+                return `
+                    <div ${clickableAttr} class="p-3 rounded-xl border ${cardClasses} ${cursorClass}">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-extrabold text-base">${escapeHtml(g.label)} <span class="text-xs font-semibold opacity-75">(${g.count}×)</span></div>
+                            ${badgeHtml}
+                        </div>
+                        <div class="text-xs opacity-80 mt-1">${names}</div>
+                    </div>
+                `;
+            }).join('');
+
+            // Nächste Frage / Auswertung Button
+            const nextBtn = document.getElementById('btnHostNextReveal');
+            nextBtn.classList.toggle('hidden', !isHost);
+            nextBtn.textContent = qIdx + 1 < state.questions.length ? 'Nächste Frage →' : 'Zur Runden-Auswertung 🍻';
+            document.getElementById('revealClientWait').classList.toggle('hidden', isHost);
+
+            // Reset Answer-Inputs Cache für nächste Runde
+            document.getElementById('answerInputsList').dataset.renderedCount = '';
         }
 
-        // ==================== START-INITIALISIERUNG ====================
-        (function initFromUrl() {
-            const params = new URLSearchParams(window.location.search);
-            const urlRoom = params.get('room');
-            if (urlRoom) {
-                document.getElementById('inputRoomCode').value = urlRoom.toUpperCase().slice(0, 4);
-            }
-        })();
+        function renderSummary() {
+            const stats = {};
+            state.players.forEach(p => {
+                stats[p.id] = { name: p.name, points: 0, loneWolves: 0 };
+            });
+
+            state.questions.forEach((_, qIdx) => {
+                const groups = computeQuestionGroups(qIdx);
+                groups.forEach(g => {
+                    g.players.forEach(p => {
+                        if (!stats[p.id]) return;
+                        if (g.isMajority) stats[p.id].points += 1;
+                        if (g.isLoneWolf) stats[p.id].loneWolves += 1;
+                    });
+                });
+            });
+
+            const rows = Object.values(stats);
+            const minPoints = rows.length ? Math.min(...rows.map(r => r.points)) : 0;
+
+            rows.sort((a, b) => b.points - a.points || a.loneWolves - b.loneWolves);
+
+            const tbody = document.getElementById('summaryTableBody');
+            tbody.innerHTML = rows.map(r => {
+                const isMinority = rows.length > 1 && r.points === minPoints;
+                const loneShots = Math.floor(r.loneWolves / 2);
+                const minorityShot = isMinority ? 1 : 0;
+                const totalShots = loneShots + minorityShot;
+
+                const reasons = [];
+                if (minorityShot > 0) reasons.push('Minderheit');
+                if (loneShots > 0) reasons.push(`${loneShots}× 2er-Einzelg.`);
+
+                return `
+                    <tr>
+                        <td class="py-2.5 pr-2 font-bold text-stone-900">
+                            ${escapeHtml(r.name)}
+                            ${reasons.length ? `<div class="text-[11px] font-normal text-rose-700">${reasons.join(' + ')}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-1 text-center font-semibold">${r.points}</td>
+                        <td class="py-2.5 px-1 text-center">${r.loneWolves}</td>
+                        <td class="py-2.5 pl-2 text-right font-extrabold ${totalShots > 0 ? 'text-rose-700' : 'text-emerald-700'}">
+                            ${totalShots > 0 ? `${totalShots} Kurze${totalShots === 1 ? 'r' : ''}` : '0 🎉'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('btnHostNewRound').classList.toggle('hidden', !isHost);
+            document.getElementById('summaryClientWait').classList.toggle('hidden', isHost);
+        }
     </script>
 </body>
 </html>
