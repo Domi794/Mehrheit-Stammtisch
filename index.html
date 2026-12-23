@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mehrheit – MVP</title>
+    <!-- Schlichtes Styling via Tailwind CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS für direkte Verbindung ohne Konto / eigenen Server -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen p-4 font-sans">
+
+    <div class="max-w-lg mx-auto">
+        <!-- Kopfbereich -->
+        <header class="flex items-center justify-between border-b border-gray-300 pb-3 mb-4">
+            <div>
+                <h1 class="text-xl font-bold">Mehrheit</h1>
+                <p id="statusText" class="text-xs text-gray-600">Nicht verbunden</p>
+            </div>
+            <div id="roomBadge" class="hidden text-right">
+                <div class="text-xs text-gray-500">Raum</div>
+                <div id="roomCodeDisplay" class="font-mono font-bold text-lg"></div>
+            </div>
+        </header>
+
+        <!-- Fehlermeldung / Hinweis -->
+        <div id="messageBox" class="hidden mb-4 p-3 rounded border border-amber-400 bg-amber-50 text-amber-900 text-sm"></div>
+
+        <!-- ==================== 1. START (Erstellen / Beitreten) ==================== -->
+        <section id="viewStart" class="space-y-4">
+            <div class="bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <label class="block text-sm font-medium">Dein Name</label>
+                <input id="inputName" type="text" maxlength="20" placeholder="z.B. Alex"
+                    class="w-full border border-gray-300 rounded px-3 py-2 text-base">
+
+                <button id="btnCreateRoom" onclick="createRoom()"
+                    class="w-full bg-gray-900 text-white rounded px-4 py-2.5 font-medium">
+                    Neuen Raum erstellen (Host)
+                </button>
+            </div>
+
+            <div class="bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <label class="block text-sm font-medium">Oder einem Raum beitreten</label>
+                <input id="inputRoomCode" type="text" maxlength="4" placeholder="Code (4 Zeichen)"
+                    class="w-full border border-gray-300 rounded px-3 py-2 text-base uppercase font-mono">
+                <button id="btnJoinRoom" onclick="joinRoom()"
+                    class="w-full bg-white border border-gray-900 text-gray-900 rounded px-4 py-2.5 font-medium">
+                    Raum beitreten
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 2. LOBBY ==================== -->
+        <section id="viewLobby" class="hidden space-y-4">
+            <div class="bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm">
+                        <span class="text-gray-500">Link teilen:</span>
+                        <span id="shareLinkText" class="font-mono text-xs break-all block mt-0.5 text-gray-800"></span>
+                    </div>
+                    <button onclick="copyShareLink()"
+                        class="shrink-0 border border-gray-300 rounded px-3 py-1.5 text-xs font-medium bg-gray-50">
+                        Kopieren
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white border border-gray-300 rounded-lg p-4">
+                <h2 class="font-bold text-sm mb-2">Spieler im Raum (<span id="lobbyPlayerCount">0</span>)</h2>
+                <ul id="lobbyPlayerList" class="space-y-1 text-sm"></ul>
+            </div>
+
+            <div id="hostLobbyControls" class="hidden bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <div class="flex items-center justify-between text-sm">
+                    <label for="selectTimer">Countdown pro Runde:</label>
+                    <select id="selectTimer" class="border border-gray-300 rounded px-2 py-1">
+                        <option value="60">60 Sekunden</option>
+                        <option value="90">90 Sekunden</option>
+                        <option value="120" selected>120 Sekunden</option>
+                        <option value="180">180 Sekunden</option>
+                    </select>
+                </div>
+                <label class="flex items-center gap-2 text-sm">
+                    <input id="chkStressMode" type="checkbox" checked class="w-4 h-4">
+                    <span>Bei erstem „Fertig“ auf 10 Sek. verkürzen</span>
+                </label>
+                <button onclick="hostStartQuestions()"
+                    class="w-full bg-gray-900 text-white rounded px-4 py-2.5 font-medium">
+                    Runde starten (Fragen sammeln)
+                </button>
+            </div>
+            <p id="clientLobbyWait" class="hidden text-center text-sm text-gray-600">
+                Warte, bis der Host die Runde startet...
+            </p>
+        </section>
+
+        <!-- ==================== 3. FRAGE EINREICHEN ==================== -->
+        <section id="viewQuestions" class="hidden space-y-4">
+            <div class="bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <h2 class="font-bold text-base">Deine Frage für die Runde</h2>
+                <textarea id="inputQuestion" rows="3" placeholder="z.B. Nenne ein typisches Katerfrühstück."
+                    class="w-full border border-gray-300 rounded px-3 py-2 text-base"></textarea>
+                <div class="flex gap-2">
+                    <button onclick="fillRandomQuestion()"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm bg-gray-50">
+                        Zufallsfrage
+                    </button>
+                    <button id="btnSubmitQuestion" onclick="submitQuestion()"
+                        class="flex-1 bg-gray-900 text-white rounded px-4 py-2 font-medium">
+                        Frage absenden
+                    </button>
+                </div>
+                <p id="questionSubmittedNote" class="hidden text-xs text-green-700 font-medium">
+                    Deine Frage ist eingereicht. Warte auf die anderen...
+                </p>
+            </div>
+
+            <div class="bg-white border border-gray-300 rounded-lg p-4">
+                <h3 class="text-sm font-bold mb-2">Status (<span id="questionsReadyCount">0/0</span>)</h3>
+                <ul id="questionsPlayerList" class="space-y-1 text-sm"></ul>
+            </div>
+
+            <button id="btnHostForceAnswer" onclick="hostStartAnswering()"
+                class="hidden w-full border border-gray-900 text-gray-900 rounded px-4 py-2 text-sm font-medium bg-white">
+                Jetzt trotzdem starten (Host)
+            </button>
+        </section>
+
+        <!-- ==================== 4. ANTWORTEN (Stadt-Land-Fluss-Blatt) ==================== -->
+        <section id="viewAnswering" class="hidden space-y-4">
+            <div class="sticky top-2 z-10 bg-white border border-gray-300 rounded-lg p-3 flex items-center justify-between">
+                <div>
+                    <div class="text-xs text-gray-500">Restzeit</div>
+                    <div id="timerDisplay" class="font-mono font-bold text-xl">--:--</div>
+                </div>
+                <div class="text-right text-xs text-gray-600">
+                    <div>Fertig: <span id="answersReadyCount" class="font-bold">0/0</span></div>
+                </div>
+            </div>
+
+            <div id="questionsSheet" class="space-y-3"></div>
+
+            <button id="btnSubmitAnswers" onclick="submitAnswers()"
+                class="w-full bg-gray-900 text-white rounded px-4 py-3 font-medium text-base">
+                Fertig!
+            </button>
+            <p id="answersSubmittedNote" class="hidden text-center text-sm text-green-700 font-medium">
+                Du bist fertig. Warte auf die anderen oder den Countdown...
+            </p>
+        </section>
+
+        <!-- ==================== 5. AUFLÖSUNG AM RUNDENENDE ==================== -->
+        <section id="viewReveal" class="hidden space-y-4">
+            <div class="bg-white border border-gray-300 rounded-lg p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs text-gray-500">
+                    <span>Frage <span id="revealProgress">1/1</span></span>
+                    <span id="revealAuthor"></span>
+                </div>
+                <h2 id="revealQuestionText" class="text-lg font-bold"></h2>
+                <div id="revealResultsList" class="space-y-2 pt-2"></div>
+            </div>
+
+            <div id="hostRevealControls" class="hidden flex gap-2">
+                <button onclick="hostRevealStep(-1)"
+                    class="border border-gray-300 bg-white rounded px-4 py-2.5 text-sm font-medium">
+                    ← Zurück
+                </button>
+                <button id="btnHostNextReveal" onclick="hostRevealStep(1)"
+                    class="flex-1 bg-gray-900 text-white rounded px-4 py-2.5 font-medium">
+                    Nächste Frage →
+                </button>
+            </div>
+            <p id="clientRevealWait" class="hidden text-center text-xs text-gray-500">
+                Der Host schaltet zur nächsten Frage weiter.
+            </p>
+        </section>
+
+        <!-- ==================== 6. RUNDEN-ZUSAMMENFASSUNG ==================== -->
+        <section id="viewSummary" class="hidden space-y-4">
+            <div class="bg-white border border-gray-300 rounded-lg p-4">
+                <h2 class="text-lg font-bold mb-1">Runden-Auswertung</h2>
+                <p class="text-xs text-gray-600 mb-3">Wie oft warst du bei der Mehrheit dabei?</p>
+                <ul id="summaryScoresList" class="space-y-2 text-sm"></ul>
+            </div>
+
+            <button id="btnHostNewRound" onclick="hostResetToLobby()"
+                class="hidden w-full bg-gray-900 text-white rounded px-4 py-2.5 font-medium">
+                Neue Runde im selben Raum
+            </button>
+            <p id="clientSummaryWait" class="hidden text-center text-xs text-gray-500">
+                Warte, bis der Host eine neue Runde startet.
+            </p>
+        </section>
+    </div>
+
+    <script>
+        // Beispiel-Fragen für den Button "Zufallsfrage"
+        const SAMPLE_QUESTIONS = [
+            "Nenne ein typisches Katerfrühstück.",
+            "Welche Zutat gehört auf jede Pizza?",
+            "Was vergisst man am ehesten, wenn man das Haus verlässt?",
+            "Nenne ein Tier mit genau vier Buchstaben.",
+            "Was bestellt man abends am liebsten zu essen?",
+            "Nenne eine typische Ausrede, warum man zu spät kommt.",
+            "Nenne eine klassische Biersorte.",
+            "Was trinkt man als Erstes am Morgen?",
+            "Nenne ein typisch deutsches Urlaubsziel.",
+            "Welcher Gegenstand darf im Handgepäck nicht fehlen?",
+            "Was macht man als Erstes, wenn man nach Hause kommt?",
+            "Nenne einen Film, den jeder schon gesehen hat.",
+            "Welcher Wochentag ist der schlimmste?",
+            "Was wäre das schlechteste Geschenk zum Geburtstag?"
+        ];
+
+        // Lokale Identität (ohne Konto)
+        const myId = 'p_' + Math.random().toString(36).substring(2, 10);
+        let myName = '';
+        let isHost = false;
+        let peer = null;
+        let hostConn = null;        // Für normale Spieler
+        let clientConns = {};       // Für den Host: { playerId: DataConnection }
+        let timerInterval = null;
+        let hostTimerEndInterval = null;
+        let localAnswersDraft = {};
+        let hasSubmittedCurrentAnswers = false;
+        let lastPhaseRendered = null;
+
+        // Zentraler Spielzustand (wird vom Host verwaltet und an alle gesendet)
+        let state = {
+            roomCode: '',
+            phase: 'start', // start | lobby | questions | answering | reveal | summary
+            players: [],    // [{ id, name, isHost, readyQuestion, readyAnswer }]
+            questions: [],  // [{ id, authorId, authorName, text }]
+            answers: {},    // { [playerId]: { [questionId]: string } }
+            timerDuration: 120,
+            stressMode: true,
+            timerEnd: null,
+            stressTriggered: false,
+            revealIndex: 0
+        };
+
+        // Beim Laden prüfen, ob ein Raumcode per Link (?room=XXXX) übergeben wurde
+        window.onload = function () {
+            const params = new URLSearchParams(window.location.search);
+            const roomFromUrl = params.get('room');
+            if (roomFromUrl) {
+                document.getElementById('inputRoomCode').value = roomFromUrl.toUpperCase().slice(0, 4);
+                showMessage(`Raumcode ${roomFromUrl.toUpperCase()} wurde aus dem Link übernommen. Gib nur noch deinen Namen ein!`);
+            }
+        };
+
+        // Einfache Nachrichtenbox (kein alert())
+        function showMessage(text) {
+            const box = document.getElementById('messageBox');
+            if (!text) {
+                box.classList.add('hidden');
+                box.textContent = '';
+                return;
+            }
+            box.textContent = text;
+            box.classList.remove('hidden');
+        }
+
+        function setStatus(text) {
+            document.getElementById('statusText').textContent = text;
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function getShareLink() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', state.roomCode);
+            return url.toString();
+        }
+
+        function copyShareLink() {
+            const text = getShareLink();
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showMessage('Link wurde kopiert! Einfach in die Gruppe schicken.');
+            } catch (err) {
+                showMessage('Kopieren nicht möglich – bitte manuell markieren.');
+            }
+            document.body.removeChild(temp);
+        }
+
+        // ==================== HOST: RAUM ERSTELLEN ====================
+        function createRoom() {
+            myName = document.getElementById('inputName').value.trim();
+            if (!myName) {
+                showMessage('Bitte gib zuerst deinen Namen ein.');
+                return;
+            }
+            showMessage('');
+            isHost = true;
+            const code = generateRoomCode();
+            const peerId = 'mehrheit-app-' + code;
+
+            setStatus('Raum wird erstellt...');
+            try {
+                peer = new Peer(peerId);
+            } catch (e) {
+                showMessage('Verbindung konnte nicht aufgebaut werden.');
+                return;
+            }
+
+            peer.on('open', () => {
+                state.roomCode = code;
+                state.phase = 'lobby';
+                state.players = [{
+                    id: myId,
+                    name: myName,
+                    isHost: true,
+                    readyQuestion: false,
+                    readyAnswer: false
+                }];
+                setStatus('Verbunden als Host');
+                render();
+            });
+
+            peer.on('connection', (conn) => {
+                conn.on('data', (data) => handleHostMessage(conn, data));
+                conn.on('close', () => {
+                    // Verbindung sauber aufräumen
+                    for (const pid of Object.keys(clientConns)) {
+                        if (clientConns[pid] === conn) {
+                            delete clientConns[pid];
+                            break;
+                        }
+                    }
+                });
+            });
+
+            peer.on('error', (err) => {
+                showMessage('Verbindungsfehler: ' + (err.type || 'Unbekannt') + '. Bitte nochmal versuchen.');
+                setStatus('Fehler');
+            });
+        }
+
+        function broadcastState() {
+            const payload = { type: 'state', state: state };
+            Object.values(clientConns).forEach((conn) => {
+                if (conn && conn.open) {
+                    conn.send(payload);
+                }
+            });
+            render();
+        }
+
+        function handleHostMessage(conn, msg) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'join') {
+                clientConns[msg.id] = conn;
+                const existing = state.players.find(p => p.id === msg.id);
+                if (!existing) {
+                    state.players.push({
+                        id: msg.id,
+                        name: msg.name || 'Spieler',
+                        isHost: false,
+                        readyQuestion: false,
+                        readyAnswer: false
+                    });
+                } else {
+                    existing.name = msg.name || existing.name;
+                }
+                broadcastState();
+            }
+
+            if (msg.type === 'submit_question' && state.phase === 'questions') {
+                const player = state.players.find(p => p.id === msg.id);
+                if (!player) return;
+                // Bestehende Frage ersetzen oder neu hinzufügen
+                state.questions = state.questions.filter(q => q.authorId !== msg.id);
+                state.questions.push({
+                    id: 'q_' + msg.id,
+                    authorId: msg.id,
+                    authorName: player.name,
+                    text: (msg.text || '').trim()
+                });
+                player.readyQuestion = true;
+
+                // Automatisch weiter, sobald alle abgegeben haben
+                if (state.players.length > 0 && state.players.every(p => p.readyQuestion)) {
+                    hostStartAnswering();
+                } else {
+                    broadcastState();
+                }
+            }
+
+            if (msg.type === 'submit_answers' && state.phase === 'answering') {
+                const player = state.players.find(p => p.id === msg.id);
+                if (!player) return;
+                state.answers[msg.id] = msg.answers || {};
+                player.readyAnswer = true;
+
+                // Stress-Modus: erster Klick setzt Timer auf 10 Sekunden
+                if (state.stressMode && !state.stressTriggered && state.timerEnd) {
+                    const tenSecFromNow = Date.now() + 10000;
+                    if (state.timerEnd > tenSecFromNow) {
+                        state.timerEnd = tenSecFromNow;
+                        state.stressTriggered = true;
+                    }
+                }
+
+                if (state.players.every(p => p.readyAnswer)) {
+                    hostFinishAnswering();
+                } else {
+                    broadcastState();
+                }
+            }
+        }
+
+        // ==================== CLIENT: RAUM BEITRETEN ====================
+        function joinRoom() {
+            myName = document.getElementById('inputName').value.trim();
+            const code = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+            if (!myName) {
+                showMessage('Bitte gib zuerst deinen Namen ein.');
+                return;
+            }
+            if (code.length !== 4) {
+                showMessage('Bitte gib einen 4-stelligen Raumcode ein.');
+                return;
+            }
+            showMessage('');
+            isHost = false;
+            setStatus('Verbinde mit Raum ' + code + '...');
+
+            try {
+                peer = new Peer();
+            } catch (e) {
+                showMessage('PeerJS konnte nicht gestartet werden.');
+                return;
+            }
+
+            peer.on('open', () => {
+                hostConn = peer.connect('mehrheit-app-' + code);
+                hostConn.on('open', () => {
+                    setStatus('Verbunden');
+                    hostConn.send({ type: 'join', id: myId, name: myName });
+                });
+                hostConn.on('data', (data) => {
+                    if (data && data.type === 'state') {
+                        state = data.state;
+                        render();
+                    }
+                });
+                hostConn.on('close', () => {
+                    showMessage('Verbindung zum Host wurde getrennt.');
+                    setStatus('Getrennt');
+                });
+            });
+
+            peer.on('error', (err) => {
+                showMessage('Raum nicht gefunden oder Verbindungsfehler (' + (err.type || 'Fehler') + ').');
+                setStatus('Fehler');
+            });
+        }
+
+        // ==================== SPIELPHASEN (HOST-STEUERUNG) ====================
+        function hostStartQuestions() {
+            if (!isHost) return;
+            state.timerDuration = parseInt(document.getElementById('selectTimer').value, 10) || 120;
+            state.stressMode = document.getElementById('chkStressMode').checked;
+            state.phase = 'questions';
+            state.questions = [];
+            state.answers = {};
+            state.timerEnd = null;
+            state.stressTriggered = false;
+            state.revealIndex = 0;
+            state.players.forEach(p => {
+                p.readyQuestion = false;
+                p.readyAnswer = false;
+            });
+            broadcastState();
+        }
+
+        function hostStartAnswering() {
+            if (!isHost) return;
+            if (state.questions.length === 0) {
+                showMessage('Es wurde noch keine Frage eingereicht.');
+                return;
+            }
+            state.phase = 'answering';
+            state.timerEnd = Date.now() + state.timerDuration * 1000;
+            state.stressTriggered = false;
+            state.players.forEach(p => p.readyAnswer = false);
+
+            if (hostTimerEndInterval) clearInterval(hostTimerEndInterval);
+            hostTimerEndInterval = setInterval(() => {
+                if (state.phase === 'answering' && state.timerEnd && Date.now() >= state.timerEnd) {
+                    hostFinishAnswering();
+                }
+            }, 500);
+
+            broadcastState();
+        }
+
+        function hostFinishAnswering() {
+            if (hostTimerEndInterval) {
+                clearInterval(hostTimerEndInterval);
+                hostTimerEndInterval = null;
+            }
+            state.phase = 'reveal';
+            state.timerEnd = null;
+            state.revealIndex = 0;
+            broadcastState();
+        }
+
+        function hostRevealStep(delta) {
+            if (!isHost) return;
+            const next = state.revealIndex + delta;
+            if (next < 0) return;
+            if (next >= state.questions.length) {
+                state.phase = 'summary';
+            } else {
+                state.revealIndex = next;
+            }
+            broadcastState();
+        }
+
+        function hostResetToLobby() {
+            if (!isHost) return;
+            state.phase = 'lobby';
+            state.questions = [];
+            state.answers = {};
+            state.timerEnd = null;
+            state.stressTriggered = false;
+            state.revealIndex = 0;
+            state.players.forEach(p => {
+                p.readyQuestion = false;
+                p.readyAnswer = false;
+            });
+            broadcastState();
+        }
+
+        // ==================== EINGABEN DER SPIELER ====================
+        function fillRandomQuestion() {
+            const q = SAMPLE_QUESTIONS[Math.floor(Math.random() * SAMPLE_QUESTIONS.length)];
+            document.getElementById('inputQuestion').value = q;
+        }
+
+        function submitQuestion() {
+            const text = document.getElementById('inputQuestion').value.trim();
+            if (!text) {
+                showMessage('Bitte gib eine Frage ein oder wähle eine Zufallsfrage.');
+                return;
+            }
+            showMessage('');
+            if (isHost) {
+                handleHostMessage(null, { type: 'submit_question', id: myId, text });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'submit_question', id: myId, text });
+            }
+        }
+
+        function submitAnswers() {
+            if (hasSubmittedCurrentAnswers) return;
+            // Aktuelle Werte aus dem Formular holen
+            state.questions.forEach(q => {
+                const el = document.getElementById('ans_' + q.id);
+                if (el) localAnswersDraft[q.id] = el.value.trim();
+            });
+            hasSubmittedCurrentAnswers = true;
+
+            if (isHost) {
+                handleHostMessage(null, { type: 'submit_answers', id: myId, answers: localAnswersDraft });
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'submit_answers', id: myId, answers: localAnswersDraft });
+            }
+            render();
+        }
+
+        // ==================== AUSWERTUNGSLOGIK (OHNE TRINKREGELN) ====================
+        function analyzeQuestion(questionId) {
+            const groups = {}; // norm -> { label, players: [] }
+            state.players.forEach(p => {
+                const raw = ((state.answers[p.id] && state.answers[p.id][questionId]) || '').trim();
+                const norm = raw ? raw.toLowerCase() : '__EMPTY__';
+                if (!groups[norm]) {
+                    groups[norm] = {
+                        label: raw || '(keine Antwort)',
+                        isEmpty: !raw,
+                        players: []
+                    };
+                }
+                groups[norm].players.push(p);
+            });
+
+            const list = Object.values(groups).sort((a, b) => {
+                if (a.isEmpty !== b.isEmpty) return a.isEmpty ? 1 : -1;
+                return b.players.length - a.players.length;
+            });
+
+            let maxCount = 0;
+            list.forEach(g => {
+                if (!g.isEmpty && g.players.length > maxCount) {
+                    maxCount = g.players.length;
+                }
+            });
+
+            return { list, maxCount };
+        }
+
+        function computeScores() {
+            const scores = {};
+            state.players.forEach(p => scores[p.id] = 0);
+
+            state.questions.forEach(q => {
+                const { list, maxCount } = analyzeQuestion(q.id);
+                if (maxCount === 0) return;
+                list.forEach(g => {
+                    if (!g.isEmpty && g.players.length === maxCount) {
+                        g.players.forEach(p => {
+                            scores[p.id] = (scores[p.id] || 0) + 1;
+                        });
+                    }
+                });
+            });
+
+            return state.players
+                .map(p => ({ ...p, score: scores[p.id] || 0 }))
+                .sort((a, b) => b.score - a.score);
+        }
+
+        // ==================== DARSTELLUNG (RENDER) ====================
+        function showOnlyView(viewId) {
+            ['viewStart', 'viewLobby', 'viewQuestions', 'viewAnswering', 'viewReveal', 'viewSummary'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== viewId);
+            });
+        }
+
+        function startTimerUI() {
+            if (timerInterval) clearInterval(timerInterval);
+            const update = () => {
+                const el = document.getElementById('timerDisplay');
+                if (!state.timerEnd || state.phase !== 'answering') {
+                    el.textContent = '--:--';
+                    return;
+                }
+                const diff = Math.max(0, Math.ceil((state.timerEnd - Date.now()) / 1000));
+                const m = Math.floor(diff / 60);
+                const s = String(diff % 60).padStart(2, '0');
+                el.textContent = `${m}:${s}`;
+            };
+            update();
+            timerInterval = setInterval(update, 250);
+        }
+
+        function render() {
+            const me = state.players.find(p => p.id === myId);
+
+            if (state.roomCode) {
+                document.getElementById('roomBadge').classList.remove('hidden');
+                document.getElementById('roomCodeDisplay').textContent = state.roomCode;
+            }
+
+            if (state.phase === 'start') {
+                showOnlyView('viewStart');
+                return;
+            }
+
+            if (state.phase === 'lobby') {
+                showOnlyView('viewLobby');
+                document.getElementById('shareLinkText').textContent = getShareLink();
+                document.getElementById('lobbyPlayerCount').textContent = state.players.length;
+                document.getElementById('lobbyPlayerList').innerHTML = state.players
+                    .map(p => `<li>• ${escapeHtml(p.name)} ${p.isHost ? '<span class="text-xs text-gray-500">(Host)</span>' : ''}</li>`)
+                    .join('');
+                document.getElementById('hostLobbyControls').classList.toggle('hidden', !isHost);
+                document.getElementById('clientLobbyWait').classList.toggle('hidden', isHost);
+                lastPhaseRendered = 'lobby';
+                return;
+            }
+
+            if (state.phase === 'questions') {
+                showOnlyView('viewQuestions');
+                const readyCount = state.players.filter(p => p.readyQuestion).length;
+                document.getElementById('questionsReadyCount').textContent = `${readyCount}/${state.players.length}`;
+                document.getElementById('questionsPlayerList').innerHTML = state.players
+                    .map(p => `<li class="flex justify-between"><span>${escapeHtml(p.name)}</span><span>${p.readyQuestion ? '✅' : '⏳'}</span></li>`)
+                    .join('');
+
+                const submitted = me && me.readyQuestion;
+                document.getElementById('btnSubmitQuestion').disabled = !!submitted;
+                document.getElementById('inputQuestion').disabled = !!submitted;
+                document.getElementById('questionSubmittedNote').classList.toggle('hidden', !submitted);
+                document.getElementById('btnHostForceAnswer').classList.toggle('hidden', !isHost || state.questions.length === 0);
+
+                if (lastPhaseRendered !== 'questions') {
+                    document.getElementById('inputQuestion').value = '';
+                }
+                lastPhaseRendered = 'questions';
+                return;
+            }
+
+            if (state.phase === 'answering') {
+                showOnlyView('viewAnswering');
+                // Fragenblatt nur beim Wechsel in diese Phase neu aufbauen, damit Eingaben erhalten bleiben
+                if (lastPhaseRendered !== 'answering') {
+                    localAnswersDraft = {};
+                    hasSubmittedCurrentAnswers = false;
+                    const sheet = document.getElementById('questionsSheet');
+                    sheet.innerHTML = state.questions.map((q, idx) => `
+                        <div class="bg-white border border-gray-300 rounded-lg p-3 space-y-2">
+                            <div class="text-sm font-medium">${idx + 1}. ${escapeHtml(q.text)}</div>
+                            <input id="ans_${q.id}" type="text" placeholder="Deine Antwort..."
+                                class="w-full border border-gray-300 rounded px-3 py-2 text-base">
+                        </div>
+                    `).join('');
+                }
+
+                // Felder sperren, falls bereits abgegeben
+                state.questions.forEach(q => {
+                    const el = document.getElementById('ans_' + q.id);
+                    if (el) el.disabled = hasSubmittedCurrentAnswers;
+                });
+
+                const readyCount = state.players.filter(p => p.readyAnswer).length;
+                document.getElementById('answersReadyCount').textContent = `${readyCount}/${state.players.length}`;
+                document.getElementById('btnSubmitAnswers').disabled = hasSubmittedCurrentAnswers;
+                document.getElementById('btnSubmitAnswers').classList.toggle('opacity-50', hasSubmittedCurrentAnswers);
+                document.getElementById('answersSubmittedNote').classList.toggle('hidden', !hasSubmittedCurrentAnswers);
+
+                startTimerUI();
+                lastPhaseRendered = 'answering';
+                return;
+            }
+
+            if (state.phase === 'reveal') {
+                showOnlyView('viewReveal');
+                const q = state.questions[state.revealIndex];
+                if (!q) return;
+
+                document.getElementById('revealProgress').textContent = `${state.revealIndex + 1}/${state.questions.length}`;
+                document.getElementById('revealAuthor').textContent = `Frage von ${q.authorName}`;
+                document.getElementById('revealQuestionText').textContent = q.text;
+
+                const { list, maxCount } = analyzeQuestion(q.id);
+                document.getElementById('revealResultsList').innerHTML = list.map(g => {
+                    const isMaj = !g.isEmpty && g.players.length === maxCount;
+                    const names = g.players.map(p => escapeHtml(p.name)).join(', ');
+                    return `
+                        <div class="border rounded p-2.5 ${isMaj ? 'border-green-600 bg-green-50' : 'border-gray-300 bg-gray-50'}">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-sm">${escapeHtml(g.label)} ${isMaj ? '(Mehrheit)' : ''}</span>
+                                <span class="font-mono text-sm font-bold">${g.players.length}×</span>
+                            </div>
+                            <div class="text-xs text-gray-600 mt-1">${names}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('hostRevealControls').classList.toggle('hidden', !isHost);
+                document.getElementById('clientRevealWait').classList.toggle('hidden', isHost);
+                document.getElementById('btnHostNextReveal').textContent =
+                    (state.revealIndex + 1 >= state.questions.length) ? 'Zur Auswertung →' : 'Nächste Frage →';
+
+                lastPhaseRendered = 'reveal';
+                return;
+            }
+
+            if (state.phase === 'summary') {
+                showOnlyView('viewSummary');
+                const sorted = computeScores();
+                document.getElementById('summaryScoresList').innerHTML = sorted
+                    .map((p, idx) => `
+                        <li class="flex justify-between items-center border-b border-gray-200 pb-1.5">
+                            <span>${idx + 1}. ${escapeHtml(p.name)}</span>
+                            <span class="font-bold font-mono">${p.score} Pkt.</span>
+                        </li>
+                    `).join('');
+
+                document.getElementById('btnHostNewRound').classList.toggle('hidden', !isHost);
+                document.getElementById('clientSummaryWait').classList.toggle('hidden', isHost);
+                lastPhaseRendered = 'summary';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
