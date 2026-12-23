@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mehrheit – Stammtisch</title>
+    <!-- Styling via Tailwind CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS für direkte Verbindung ohne Konto / eigenen Server -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        /* Hintergrundbild mit weichem Übergang zwischen Start und Spiel */
+        #bgLayer {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background-image: url('MehrheitMEME.jpeg');
+            background-size: cover;
+            background-position: center 35%;
+            background-repeat: no-repeat;
+            background-color: #1c120b;
+            transition: filter 0.45s ease, transform 0.45s ease;
+        }
+        #bgOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            transition: background 0.45s ease, backdrop-filter 0.45s ease;
+        }
+
+        /* Startbildschirm: Personen klar sichtbar, nur leichte Abdunklung */
+        body.mode-start #bgLayer {
+            filter: brightness(0.95) saturate(1.05);
+            transform: scale(1);
+        }
+        body.mode-start #bgOverlay {
+            background: linear-gradient(to bottom, rgba(20, 12, 6, 0.25) 0%, rgba(20, 12, 6, 0.15) 45%, rgba(16, 10, 5, 0.72) 100%);
+            backdrop-filter: blur(0px);
+            -webkit-backdrop-filter: blur(0px);
+        }
+
+        /* Im Spiel: Hintergrund tritt dezent in den Hintergrund für gute Lesbarkeit */
+        body.mode-game #bgLayer {
+            filter: brightness(0.45) blur(4px);
+            transform: scale(1.04);
+        }
+        body.mode-game #bgOverlay {
+            background: rgba(20, 12, 6, 0.68);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+        }
+
+        /* Halbtransparente Karten im warmen Holz-/Kneipen-Stil */
+        .pub-card {
+            background: rgba(255, 250, 240, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(217, 119, 6, 0.35);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+        .pub-card-start {
+            background: rgba(28, 18, 11, 0.80);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="mode-start text-stone-900 min-h-screen p-4 font-sans flex flex-col">
+    <!-- Hintergrundebenen (Start klar / Spiel abgedunkelt) -->
+    <div id="bgLayer"></div>
+    <div id="bgOverlay"></div>
+
+    <div class="max-w-lg w-full mx-auto flex-1 flex flex-col">
+        <!-- Kopfbereich -->
+        <header class="flex items-center justify-between bg-stone-950/75 text-amber-50 border border-amber-500/40 rounded-2xl px-4 py-2.5 mb-4 backdrop-blur-md shadow-lg">
+            <div>
+                <h1 class="text-xl font-extrabold tracking-tight text-amber-400 leading-tight">Mehrheit</h1>
+                <p id="statusText" class="text-xs text-amber-100/80">Nicht verbunden</p>
+            </div>
+            <div id="roomBadge" class="hidden text-right">
+                <div class="text-[11px] uppercase tracking-wider text-amber-200/75">Raum</div>
+                <div id="roomCodeDisplay" class="font-mono font-bold text-lg text-amber-400 leading-none"></div>
+            </div>
+        </header>
+
+        <!-- Fehlermeldung / Hinweis -->
+        <div id="messageBox" class="hidden mb-4 p-3 rounded-xl border border-amber-400 bg-amber-50/95 text-amber-950 text-sm shadow"></div>
+
+        <!-- ==================== 1. START (Erstellen / Beitreten) ==================== -->
+        <!-- mt-auto schiebt die Box nach unten, damit oben alle Personen im Bild frei zu sehen sind -->
+        <section id="viewStart" class="mt-auto pt-44 sm:pt-56 space-y-3">
+            <div class="pub-card-start rounded-2xl p-4 space-y-3 text-amber-50">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300 mb-1">Dein Name</label>
+                    <input id="inputName" type="text" maxlength="20" placeholder="z.B. Alex"
+                        class="w-full bg-stone-900/85 border border-amber-500/40 text-white placeholder-stone-400 rounded-xl px-3.5 py-2.5 text-base focus:outline-none focus:border-amber-400">
+                </div>
+
+                <button id="btnCreateRoom" onclick="createRoom()"
+                    class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.98] transition text-stone-950 font-extrabold rounded-xl px-4 py-3 text-base shadow-lg">
+                    Neuen Raum erstellen (Host)
+                </button>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <div class="h-px flex-1 bg-amber-500/25"></div>
+                    <span class="text-[11px] uppercase tracking-wider text-amber-200/70">oder beitreten</span>
+                    <div class="h-px flex-1 bg-amber-500/25"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input id="inputRoomCode" type="text" maxlength="4" placeholder="Code"
+                        class="w-28 bg-stone-900/85 border border-amber-500/40 text-white placeholder-stone-400 rounded-xl px-3 py-2.5 text-base uppercase font-mono text-center focus:outline-none focus:border-amber-400">
+                    <button id="btnJoinRoom" onclick="joinRoom()"
+                        class="flex-1 bg-emerald-700/90 hover:bg-emerald-600 active:scale-[0.98] transition text-white border border-emerald-400/40 font-bold rounded-xl px-4 py-2.5 text-base shadow">
+                        Beitreten
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. LOBBY ==================== -->
+        <section id="viewLobby" class="hidden space-y-4">
+            <div class="pub-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm">
+                        <span class="text-stone-600 font-medium">Link teilen:</span>
+                        <span id="shareLinkText" class="font-mono text-xs break-all block mt-0.5 text-stone-900"></span>
+                    </div>
+                    <button onclick="copyShareLink()"
+                        class="shrink-0 bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 rounded-xl px-3 py-2 text-xs font-bold transition">
+                        Kopieren
+                    </button>
+                </div>
+            </div>
+
+            <div class="pub-card rounded-2xl p-4">
+                <h2 class="font-bold text-sm text-stone-800 mb-2">Spieler im Raum (<span id="lobbyPlayerCount">0</span>)</h2>
+                <ul id="lobbyPlayerList" class="space-y-1 text-sm"></ul>
+            </div>
+
+            <div id="hostLobbyControls" class="hidden pub-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-sm">
+                    <label for="selectTimer" class="font-medium">Countdown pro Runde:</label>
+                    <select id="selectTimer" class="bg-white border border-amber-400/60 rounded-lg px-2 py-1">
+                        <option value="60">60 Sekunden</option>
+                        <option value="90">90 Sekunden</option>
+                        <option value="120" selected>120 Sekunden</option>
+                        <option value="180">180 Sekunden</option>
+                    </select>
+                </div>
+                <label class="flex items-center gap-2 text-sm">
+                    <input id="chkStressMode" type="checkbox" checked class="w-4 h-4 accent-amber-600">
+                    <span>Bei erstem „Fertig“ auf 10 Sek. verkürzen</span>
+                </label>
+                <button onclick="hostStartQuestions()"
+                    class="w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.98] transition text-stone-950 font-extrabold rounded-xl px-4 py-3 shadow-lg">
+                    Runde starten (Fragen sammeln)
+                </button>
+            </div>
+            <p id="clientLobbyWait" class="hidden text-center text-sm text-amber-100 bg-stone-950/60 rounded-xl py-2.5 px-3">
+                Warte, bis der Host die Runde startet...
+            </p>
+        </section>
+
+        <!-- ==================== 3. FRAGE EINREICHEN ==================== -->
+        <section id="viewQuestions" class="hidden space-y-4">
+            <div class="pub-card rounded-2xl p-4 space-y-3">
+                <h2 class="font-bold text-base">Deine Frage für die Runde</h2>
+                <textarea id="inputQuestion" rows="3" placeholder="z.B. Nenne ein typisches Katerfrühstück."
+                    class="w-full bg-white border border-amber-400/60 rounded-xl px-3 py-2 text-base focus:outline-none focus:border-amber-600"></textarea>
+                <div class="flex gap-2">
+                    <button onclick="fillRandomQuestion()"
+                        class="bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-950 font-bold rounded-xl px-3.5 py-2.5 text-sm transition">
+                        Zufallsfrage
+                    </button>
+                    <button id="btnSubmitQuestion" onclick="submitQuestion()"
+                        class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-2.5 shadow">
+                        Frage absenden
+                    </button>
+                </div>
+                <p id="questionSubmittedNote" class="hidden text-xs text-emerald-800 font-semibold">
+                    Deine Frage ist eingereicht. Warte auf die anderen...
+                </p>
+            </div>
+
+            <div class="pub-card rounded-2xl p-4">
+                <h3 class="text-sm font-bold mb-2">Status (<span id="questionsReadyCount">0/0</span>)</h3>
+                <ul id="questionsPlayerList" class="space-y-1 text-sm"></ul>
+            </div>
+
+            <button id="btnHostForceAnswer" onclick="hostStartAnswering()"
+                class="hidden w-full bg-stone-900/90 hover:bg-stone-800 border border-amber-400 text-amber-300 rounded-xl px-4 py-2.5 text-sm font-bold shadow">
+                Jetzt trotzdem starten (Host)
+            </button>
+        </section>
+
+        <!-- ==================== 4. ANTWORTEN (Stadt-Land-Fluss-Blatt) ==================== -->
+        <section id="viewAnswering" class="hidden space-y-4">
+            <div class="sticky top-2 z-10 pub-card rounded-2xl p-3.5 flex items-center justify-between">
+                <div>
+                    <div class="text-xs text-stone-600 font-medium">Restzeit</div>
+                    <div id="timerDisplay" class="font-mono font-extrabold text-xl text-amber-700">--:--</div>
+                </div>
+                <div class="text-right text-xs text-stone-700">
+                    <div>Fertig: <span id="answersReadyCount" class="font-bold">0/0</span></div>
+                </div>
+            </div>
+
+            <div id="questionsSheet" class="space-y-3"></div>
+
+            <button id="btnSubmitAnswers" onclick="submitAnswers()"
+                class="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:brightness-110 active:scale-[0.98] transition text-white rounded-xl px-4 py-3 font-extrabold text-base shadow-lg">
+                Fertig!
+            </button>
+            <p id="answersSubmittedNote" class="hidden text-center text-sm text-amber-100 bg-stone-950/65 rounded-xl py-2.5 font-medium">
+                Du bist fertig. Warte auf die anderen oder den Countdown...
+            </p>
+        </section>
+
+        <!-- ==================== 5. AUFLÖSUNG AM RUNDENENDE ==================== -->
+        <section id="viewReveal" class="hidden space-y-4">
+            <div class="pub-card rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs text-stone-600 font-medium">
+                    <span>Frage <span id="revealProgress">1/1</span></span>
+                    <span id="revealAuthor"></span>
+                </div>
+                <h2 id="revealQuestionText" class="text-lg font-extrabold text-stone-900"></h2>
+                <div id="revealResultsList" class="space-y-2 pt-2"></div>
+            </div>
+
+            <div id="hostRevealControls" class="hidden flex gap-2">
+                <button onclick="hostRevealStep(-1)"
+                    class="pub-card rounded-xl px-4 py-2.5 text-sm font-bold text-stone-900">
+                    ← Zurück
+                </button>
+                <button id="btnHostNextReveal" onclick="hostRevealStep(1)"
+                    class="flex-1 bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-2.5 shadow-lg">
+                    Nächste Frage →
+                </button>
+            </div>
+            <p id="clientRevealWait" class="hidden text-center text-xs text-amber-100 bg-stone-950/60 rounded-xl py-2">
+                Der Host schaltet zur nächsten Frage weiter.
+            </p>
+        </section>
+
+        <!-- ==================== 6. RUNDEN-ZUSAMMENFASSUNG ==================== -->
+        <section id="viewSummary" class="hidden space-y-4">
+            <div class="pub-card rounded-2xl p-4">
+                <h2 class="text-lg font-extrabold mb-1">Runden-Auswertung</h2>
+                <p class="text-xs text-stone-700 mb-3">
+                    Regel: Wer am Ende die wenigsten Mehrheits-Treffer hat = <strong>1 Kurzer</strong>.
+                    Alle <strong>2× Einzelgänger</strong> = <strong>1 Kurzer</strong>.
+                </p>
+                <ul id="summaryScoresList" class="space-y-2 text-sm"></ul>
+            </div>
+
+            <button id="btnHostNewRound" onclick="hostResetToLobby()"
+                class="hidden w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-stone-950 font-extrabold rounded-xl px-4 py-3 shadow-lg">
+                Neue Runde im selben Raum
+            </button>
+            <p id="clientSummaryWait" class="hidden text-center text-xs text-amber-100 bg-stone-950/60 rounded-xl py-2">
+                Warte, bis der Host eine neue Runde startet.
+            </p>
+        </section>
+    </div>
+
+    <!-- Hintergrund automatisch umschalten (Startbildschirm vs. Spiel) -->
+    <script>
+        (function syncBackgroundMode() {
+            const viewStart = document.getElementById('viewStart');
+            if (!viewStart) return;
+            const update = () => {
+                const isStart = !viewStart.classList.contains('hidden');
+                document.body.classList.toggle('mode-start', isStart);
+                document.body.classList.toggle('mode-game', !isStart);
+            };
+            update();
+            new MutationObserver(update).observe(viewStart, { attributes: true, attributeFilter: ['class'] });
+        })();
+    </script>
+
+    <!-- Hauptlogik: PeerJS-Multiplayer, Rundenablauf & Trinkregeln -->
+    <script>
+        // ==================== BEISPIEL-FRAGEN ====================
+        const SAMPLE_QUESTIONS = [
+            // --- Klassiker & Allgemein ---
+            'Was ist das beste Bier?',
+            'Was ist die schönste Farbe?',
+            'Nenne ein typisches Katerfrühstück.',
+            'Welche Farbe hat ein Feuerwehrauto?',
+            'Nenne eine Zutat, die auf jede Pizza gehört.',
+            'Was vergisst man am ehesten, wenn man das Haus verlässt?',
+            'Nenne ein Tier mit genau vier Buchstaben.',
+            'Was bestellt man nach drei Bier am liebsten zu essen?',
+            'Nenne ein typisch deutsches Urlaubsziel.',
+            'Welcher Gegenstand darf im Handgepäck auf keinen Fall fehlen?',
+            'Nenne einen Sport, bei dem man auf der Couch am meisten schimpft.',
+            'Was macht man als Erstes, wenn man nach Hause kommt?',
+            'Was wäre das schlechteste Geschenk zum Geburtstag?',
+            'Welcher Wochentag ist der schlimmste?',
+            'Nenne einen Grund, warum man am Montag zu spät zur Arbeit kommt.',
+
+            // --- Rund um eure Runde (Stammtisch & Insider) ---
+            'Wer in dieser Runde kommt am häufigsten zu spät?',
+            'Wer aus der Runde gibt am ehesten eine Runde aus?',
+            'Wer hier am Tisch hat den schlechtesten Musikgeschmack?',
+            'Wer in der Runde schläft nach dem Feiern als Erstes ein?',
+            'Wer aus der Runde sagt am häufigsten „Ich bleib heute nur auf ein Bier“?',
+            'Wer hier verliert am ehesten Handy, Schlüssel oder Geldbeutel?',
+            'Wer aus der Runde redet nach drei Bier am meisten Quatsch?',
+            'Wer hier am Tisch braucht morgens am längsten im Bad?',
+            'Wer in der Runde würde eine Zombie-Apokalypse als Erster nicht überleben?',
+            'Wer aus der Runde vergisst am ehesten, dass er noch jemandem Geld schuldet?',
+
+            // --- Etwas frech & spicy ---
+            'Wer in dieser Runde hat am ehesten schon mal bei einer Ausrede gelogen?',
+            'Wer hier am Tisch stalkt heimlich am meisten auf Social Media?',
+            'Wer aus der Runde würde betrunken am ehesten dem Ex schreiben?',
+            'Wer hier wird am schnellsten zum Besserwisser, wenn es ums Recht haben geht?',
+            'Wer in der Runde hat den schlechtesten Geschmack bei Partnern?',
+            'Wer hier ist heimlich am meisten ein Drama-Queen / Drama-King?',
+            'Wer aus der Runde fährt eigentlich am schlechtesten Auto (gibt es aber nie zu)?',
+            'Wer hier würde am ehesten ein peinliches Tattoo im Urlaub stechen lassen?',
+            'Wer in der Runde kann am wenigsten über sich selbst lachen?',
+            'Wer aus der Runde hat die meisten ungeöffneten Nachrichten auf dem Handy?',
+            'Welcher Name aus der Runde klingt am ehesten nach einem schlechten TV-Star?',
+            'Wer hier am Tisch würde bei „Wahrheit oder Pflicht“ sofort kneifen?',
+            'Wer in der Runde lästert am liebsten – tut aber immer ganz unschuldig?',
+            'Was ist die dümmste Entscheidung, die man nach 2 Uhr nachts trifft?',
+            'Nenne eine Eigenschaft, die absolut unsexy ist.'
+        ];
+
+        // ==================== ZUSTAND (STATE) ====================
+        const PEER_PREFIX = 'mehrheit-stammtisch-v1-';
+
+        let peer = null;
+        let isHost = false;
+        let myId = '';
+        let myName = '';
+        let roomCode = '';
+        let hostConn = null;
+        const clientConns = {}; // playerId -> DataConnection (nur beim Host)
+
+        let timerInterval = null;
+        let stressTriggered = false;
+        let myQuestionSubmitted = false;
+        let myAnswersSubmitted = false;
+        let lastRenderedPhase = '';
+
+        // Zentraler Spielzustand (wird vom Host an alle gesendet)
+        let gameState = {
+            phase: 'lobby', // lobby | questions | answering | reveal | summary
+            players: [],    // { id, name, readyQuestion, readyAnswer }
+            questions: [],  // { id, authorName, text }
+            answers: {},    // { playerId: { questionIndex: text } }
+            settings: { durationSec: 120, stressMode: true },
+            endsAt: null,
+            revealIndex: 0
+        };
+
+        // ==================== HILFSFUNKTIONEN ====================
+        function showMessage(text, isError = false) {
+            const box = document.getElementById('messageBox');
+            box.textContent = text;
+            box.className = isError
+                ? 'mb-4 p-3 rounded-xl border border-rose-400 bg-rose-50/95 text-rose-950 text-sm shadow'
+                : 'mb-4 p-3 rounded-xl border border-amber-400 bg-amber-50/95 text-amber-950 text-sm shadow';
+            box.classList.remove('hidden');
+            clearTimeout(showMessage._t);
+            showMessage._t = setTimeout(() => box.classList.add('hidden'), 4500);
+        }
+
+        function setStatus(text) {
+            document.getElementById('statusText').textContent = text;
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function getShareUrl() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', roomCode);
+            return url.toString();
+        }
+
+        function copyShareLink() {
+            const link = getShareUrl();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link)
+                    .then(() => showMessage('Raum-Link kopiert!'))
+                    .catch(() => showMessage('Bitte Link manuell markieren und kopieren.'));
+            } else {
+                showMessage('Bitte Link manuell markieren und kopieren.');
+            }
+        }
+
+        function normalizeAnswer(text) {
+            return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showOnlyView(viewId) {
+            const views = ['viewStart', 'viewLobby', 'viewQuestions', 'viewAnswering', 'viewReveal', 'viewSummary'];
+            views.forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', id !== viewId);
+            });
+        }
+
+        // ==================== RAUM ERSTELLEN (HOST) ====================
+        function createRoom() {
+            const nameInput = document.getElementById('inputName').value.trim();
+            if (!nameInput) {
+                showMessage('Bitte gib zuerst deinen Namen ein.', true);
+                return;
+            }
+            myName = nameInput;
+            isHost = true;
+            roomCode = generateRoomCode();
+            myId = 'host';
+
+            document.getElementById('btnCreateRoom').disabled = true;
+            setStatus('Erstelle Raum...');
+
+            try {
+                peer = new Peer(PEER_PREFIX + roomCode);
+            } catch (err) {
+                document.getElementById('btnCreateRoom').disabled = false;
+                showMessage('PeerJS konnte nicht gestartet werden.', true);
+                return;
+            }
+
+            peer.on('open', () => {
+                gameState.players = [{ id: myId, name: myName, readyQuestion: false, readyAnswer: false }];
+                document.getElementById('roomBadge').classList.remove('hidden');
+                document.getElementById('roomCodeDisplay').textContent = roomCode;
+                document.getElementById('shareLinkText').textContent = getShareUrl();
+                setStatus('Verbunden als Host');
+                renderState();
+            });
+
+            peer.on('connection', (conn) => {
+                conn.on('data', (msg) => handleHostMessage(conn, msg));
+                conn.on('close', () => {
+                    const pid = conn._playerId;
+                    if (pid) {
+                        delete clientConns[pid];
+                        gameState.players = gameState.players.filter(p => p.id !== pid);
+                        broadcastState();
+                    }
+                });
+            });
+
+            peer.on('error', (err) => {
+                document.getElementById('btnCreateRoom').disabled = false;
+                setStatus('Verbindungsfehler');
+                showMessage('Fehler beim Verbinden: ' + (err.message || err.type), true);
+            });
+        }
+
+        // ==================== RAUM BEITRETEN (CLIENT) ====================
+        function joinRoom() {
+            const nameInput = document.getElementById('inputName').value.trim();
+            const codeInput = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+            if (!nameInput) {
+                showMessage('Bitte gib zuerst deinen Namen ein.', true);
+                return;
+            }
+            if (codeInput.length !== 4) {
+                showMessage('Bitte gib einen gültigen 4-stelligen Raumcode ein.', true);
+                return;
+            }
+
+            myName = nameInput;
+            roomCode = codeInput;
+            isHost = false;
+            myId = 'p-' + Math.random().toString(36).slice(2, 9);
+
+            document.getElementById('btnJoinRoom').disabled = true;
+            setStatus('Verbinde mit Raum ' + roomCode + '...');
+
+            try {
+                peer = new Peer();
+            } catch (err) {
+                document.getElementById('btnJoinRoom').disabled = false;
+                showMessage('PeerJS konnte nicht gestartet werden.', true);
+                return;
+            }
+
+            peer.on('open', () => {
+                hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+
+                hostConn.on('open', () => {
+                    document.getElementById('roomBadge').classList.remove('hidden');
+                    document.getElementById('roomCodeDisplay').textContent = roomCode;
+                    document.getElementById('shareLinkText').textContent = getShareUrl();
+                    setStatus('Verbunden mit Raum ' + roomCode);
+                    hostConn.send({ type: 'join', playerId: myId, name: myName });
+                });
+
+                hostConn.on('data', (msg) => {
+                    if (msg && msg.type === 'state') {
+                        gameState = msg.state;
+                        renderState();
+                    }
+                });
+
+                hostConn.on('close', () => {
+                    setStatus('Verbindung zum Host getrennt');
+                    showMessage('Der Host hat die Verbindung beendet.', true);
+                });
+
+                hostConn.on('error', () => {
+                    document.getElementById('btnJoinRoom').disabled = false;
+                    showMessage('Konnte Raum ' + roomCode + ' nicht erreichen.', true);
+                });
+            });
+
+            peer.on('error', () => {
+                document.getElementById('btnJoinRoom').disabled = false;
+                setStatus('Verbindungsfehler');
+                showMessage('Raum ' + roomCode + ' wurde nicht gefunden.', true);
+            });
+        }
+
+        // ==================== KOMMUNIKATION (HOST) ====================
+        function broadcastState() {
+            const payload = { type: 'state', state: gameState };
+            Object.values(clientConns).forEach(conn => {
+                try {
+                    if (conn.open) conn.send(payload);
+                } catch (e) { /* Ignoriere geschlossene Verbindung */ }
+            });
+            renderState();
+        }
+
+        function handleHostMessage(conn, msg) {
+            if (!msg || !msg.type) return;
+
+            if (msg.type === 'join') {
+                conn._playerId = msg.playerId;
+                clientConns[msg.playerId] = conn;
+                const existing = gameState.players.find(p => p.id === msg.playerId);
+                if (!existing) {
+                    gameState.players.push({
+                        id: msg.playerId,
+                        name: String(msg.name || 'Spieler').slice(0, 20),
+                        readyQuestion: false,
+                        readyAnswer: false
+                    });
+                }
+                broadcastState();
+            } else if (msg.type === 'submitQuestion') {
+                hostProcessQuestion(msg.playerId, msg.text);
+            } else if (msg.type === 'submitAnswers') {
+                hostProcessAnswers(msg.playerId, msg.answers || {});
+            }
+        }
+
+        // ==================== SPIELABLAUF: HOST-AKTIONEN ====================
+        function hostStartQuestions() {
+            if (!isHost) return;
+            gameState.settings.durationSec = parseInt(document.getElementById('selectTimer').value, 10) || 120;
+            gameState.settings.stressMode = document.getElementById('chkStressMode').checked;
+            gameState.phase = 'questions';
+            gameState.questions = [];
+            gameState.answers = {};
+            gameState.endsAt = null;
+            gameState.revealIndex = 0;
+            gameState.players.forEach(p => {
+                p.readyQuestion = false;
+                p.readyAnswer = false;
+            });
+            stressTriggered = false;
+            myQuestionSubmitted = false;
+            myAnswersSubmitted = false;
+            broadcastState();
+        }
+
+        function hostProcessQuestion(playerId, text) {
+            if (gameState.phase !== 'questions') return;
+            const player = gameState.players.find(p => p.id === playerId);
+            const cleanText = String(text || '').trim();
+            if (!player || !cleanText || player.readyQuestion) return;
+
+            player.readyQuestion = true;
+            gameState.questions.push({
+                id: 'q-' + (gameState.questions.length + 1),
+                authorName: player.name,
+                text: cleanText
+            });
+
+            if (gameState.players.every(p => p.readyQuestion)) {
+                hostStartAnswering();
+            } else {
+                broadcastState();
+            }
+        }
+
+        function hostStartAnswering() {
+            if (!isHost) return;
+            if (gameState.questions.length === 0) {
+                const randomQ = SAMPLE_QUESTIONS[Math.floor(Math.random() * SAMPLE_QUESTIONS.length)];
+                gameState.questions.push({ id: 'q-1', authorName: 'Zufall', text: randomQ });
+            }
+            gameState.phase = 'answering';
+            gameState.answers = {};
+            gameState.players.forEach(p => { p.readyAnswer = false; });
+            stressTriggered = false;
+            myAnswersSubmitted = false;
+            gameState.endsAt = Date.now() + gameState.settings.durationSec * 1000;
+            broadcastState();
+        }
+
+        function hostProcessAnswers(playerId, answersObj) {
+            if (gameState.phase !== 'answering') return;
+            const player = gameState.players.find(p => p.id === playerId);
+            if (!player) return;
+
+            gameState.answers[playerId] = answersObj;
+            player.readyAnswer = true;
+
+            // Stadt-Land-Fluss-Stressmodus: erster "Fertig"-Klick verkürzt auf 10 Sek.
+            if (gameState.settings.stressMode && !stressTriggered) {
+                const tenSecFromNow = Date.now() + 10000;
+                if (gameState.endsAt && tenSecFromNow < gameState.endsAt) {
+                    gameState.endsAt = tenSecFromNow;
+                }
+                stressTriggered = true;
+            }
+
+            if (gameState.players.every(p => p.readyAnswer)) {
+                hostStartReveal();
+            } else {
+                broadcastState();
+            }
+        }
+
+        function hostStartReveal() {
+            if (!isHost) return;
+            gameState.phase = 'reveal';
+            gameState.revealIndex = 0;
+            gameState.endsAt = null;
+            broadcastState();
+        }
+
+        function hostRevealStep(delta) {
+            if (!isHost) return;
+            const nextIndex = gameState.revealIndex + delta;
+            if (nextIndex < 0) return;
+            if (nextIndex >= gameState.questions.length) {
+                gameState.phase = 'summary';
+            } else {
+                gameState.revealIndex = nextIndex;
+            }
+            broadcastState();
+        }
+
+        function hostResetToLobby() {
+            if (!isHost) return;
+            gameState.phase = 'lobby';
+            gameState.questions = [];
+            gameState.answers = {};
+            gameState.endsAt = null;
+            gameState.revealIndex = 0;
+            gameState.players.forEach(p => {
+                p.readyQuestion = false;
+                p.readyAnswer = false;
+            });
+            myQuestionSubmitted = false;
+            myAnswersSubmitted = false;
+            broadcastState();
+        }
+
+        // ==================== EIGENE AKTIONEN (SPIELER) ====================
+        function fillRandomQuestion() {
+            const q = SAMPLE_QUESTIONS[Math.floor(Math.random() * SAMPLE_QUESTIONS.length)];
+            document.getElementById('inputQuestion').value = q;
+        }
+
+        function submitQuestion() {
+            const text = document.getElementById('inputQuestion').value.trim();
+            if (!text) {
+                showMessage('Bitte schreibe eine Frage oder nutze „Zufallsfrage“.', true);
+                return;
+            }
+            myQuestionSubmitted = true;
+            document.getElementById('btnSubmitQuestion').disabled = true;
+            document.getElementById('inputQuestion').disabled = true;
+            document.getElementById('questionSubmittedNote').classList.remove('hidden');
+
+            if (isHost) {
+                hostProcessQuestion(myId, text);
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'submitQuestion', playerId: myId, text });
+            }
+        }
+
+        function collectCurrentAnswers() {
+            const answers = {};
+            gameState.questions.forEach((_, idx) => {
+                const el = document.getElementById('answer-input-' + idx);
+                answers[idx] = el ? el.value.trim() : '';
+            });
+            return answers;
+        }
+
+        function submitAnswers(fromTimer = false) {
+            if (myAnswersSubmitted) return;
+            myAnswersSubmitted = true;
+
+            const answers = collectCurrentAnswers();
+            document.getElementById('btnSubmitAnswers').disabled = true;
+            document.getElementById('btnSubmitAnswers').classList.add('opacity-50');
+            document.getElementById('answersSubmittedNote').classList.remove('hidden');
+
+            gameState.questions.forEach((_, idx) => {
+                const el = document.getElementById('answer-input-' + idx);
+                if (el) el.disabled = true;
+            });
+
+            if (isHost) {
+                hostProcessAnswers(myId, answers);
+            } else if (hostConn && hostConn.open) {
+                hostConn.send({ type: 'submitAnswers', playerId: myId, answers });
+            }
+
+            if (fromTimer) {
+                showMessage('Zeit abgelaufen – deine Antworten wurden automatisch abgeschickt!');
+            }
+        }
+
+        // ==================== AUSWERTUNG & TRINKREGELN ====================
+        function evaluateQuestion(qIdx) {
+            const groups = {}; // normalized -> { label, players: [] }
+            const emptyPlayers = [];
+
+            gameState.players.forEach(p => {
+                const raw = (gameState.answers[p.id] && gameState.answers[p.id][qIdx]) || '';
+                const norm = normalizeAnswer(raw);
+                if (!norm) {
+                    emptyPlayers.push(p);
+                    return;
+                }
+                if (!groups[norm]) {
+                    groups[norm] = { label: raw.trim(), players: [] };
+                }
+                groups[norm].players.push(p);
+            });
+
+            const sortedGroups = Object.values(groups).sort((a, b) => b.players.length - a.players.length);
+            const maxCount = sortedGroups.length > 0 ? sortedGroups[0].players.length : 0;
+
+            return { sortedGroups, maxCount, emptyPlayers };
+        }
+
+        function computeRoundSummary() {
+            const stats = {};
+            gameState.players.forEach(p => {
+                stats[p.id] = { id: p.id, name: p.name, points: 0, loners: 0, shots: 0, reasons: [] };
+            });
+
+            // 1. Punkte (Mehrheit) & Einzelgänger zählen
+            gameState.questions.forEach((_, qIdx) => {
+                const { sortedGroups, maxCount, emptyPlayers } = evaluateQuestion(qIdx);
+
+                sortedGroups.forEach(g => {
+                    if (g.players.length === maxCount && maxCount > 1) {
+                        g.players.forEach(p => { stats[p.id].points += 1; });
+                    }
+                    if (g.players.length === 1) {
+                        g.players.forEach(p => { stats[p.id].loners += 1; });
+                    }
+                });
+
+                // Leer abgegeben zählt ebenfalls als Einzelgänger
+                emptyPlayers.forEach(p => { stats[p.id].loners += 1; });
+            });
+
+            const list = Object.values(stats);
+            const minPoints = list.length > 0 ? Math.min(...list.map(s => s.points)) : 0;
+
+            // 2. Trinkregeln anwenden
+            list.forEach(s => {
+                // Regel A: Minderheit am Rundenende (wenigste Mehrheits-Treffer)
+                if (list.length > 1 && s.points === minPoints) {
+                    s.shots += 1;
+                    s.reasons.push('Minderheit');
+                }
+                // Regel B: Pro 2x Einzelgänger = 1 Kurzer
+                const lonerShots = Math.floor(s.loners / 2);
+                if (lonerShots > 0) {
+                    s.shots += lonerShots;
+                    s.reasons.push(`${s.loners}× Einzelgänger`);
+                }
+            });
+
+            return list.sort((a, b) => b.points - a.points || a.shots - b.shots);
+        }
+
+        // ==================== TIMER ====================
+        function syncTimer() {
+            clearInterval(timerInterval);
+            if (gameState.phase !== 'answering' || !gameState.endsAt) return;
+
+            const update = () => {
+                const remainingMs = Math.max(0, gameState.endsAt - Date.now());
+                const totalSec = Math.ceil(remainingMs / 1000);
+                const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+                const sec = String(totalSec % 60).padStart(2, '0');
+                const el = document.getElementById('timerDisplay');
+                el.textContent = `${min}:${sec}`;
+                el.classList.toggle('text-rose-600', totalSec <= 10);
+                el.classList.toggle('text-amber-700', totalSec > 10);
+
+                if (remainingMs <= 0) {
+                    clearInterval(timerInterval);
+                    if (!myAnswersSubmitted) {
+                        submitAnswers(true);
+                    }
+                    if (isHost) {
+                        setTimeout(() => {
+                            if (gameState.phase === 'answering') hostStartReveal();
+                        }, 800);
+                    }
+                }
+            };
+
+            update();
+            timerInterval = setInterval(update, 250);
+        }
+
+        // ==================== RENDERING ====================
+        function renderState() {
+            const phase = gameState.phase;
+            const phaseChanged = phase !== lastRenderedPhase;
+            lastRenderedPhase = phase;
+
+            if (phase === 'lobby') {
+                showOnlyView('viewLobby');
+                document.getElementById('lobbyPlayerCount').textContent = gameState.players.length;
+                document.getElementById('lobbyPlayerList').innerHTML = gameState.players
+                    .map(p => `<li class="flex items-center justify-between py-1 border-b border-stone-200/70 last:border-0">
+                        <span class="font-medium">${escapeHtml(p.name)}${p.id === myId ? ' <span class="text-xs text-amber-700">(Du)</span>' : ''}</span>
+                        ${p.id === 'host' ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-200 text-amber-950">Host</span>' : ''}
+                    </li>`).join('');
+                document.getElementById('hostLobbyControls').classList.toggle('hidden', !isHost);
+                document.getElementById('clientLobbyWait').classList.toggle('hidden', isHost);
+            } else if (phase === 'questions') {
+                showOnlyView('viewQuestions');
+                if (phaseChanged) {
+                    document.getElementById('inputQuestion').value = '';
+                    document.getElementById('inputQuestion').disabled = false;
+                    document.getElementById('btnSubmitQuestion').disabled = false;
+                    document.getElementById('questionSubmittedNote').classList.add('hidden');
+                }
+                const readyCount = gameState.players.filter(p => p.readyQuestion).length;
+                document.getElementById('questionsReadyCount').textContent = `${readyCount}/${gameState.players.length}`;
+                document.getElementById('questionsPlayerList').innerHTML = gameState.players
+                    .map(p => `<li class="flex items-center justify-between py-1">
+                        <span>${escapeHtml(p.name)}</span>
+                        <span class="${p.readyQuestion ? 'text-emerald-700 font-bold' : 'text-stone-400'}">${p.readyQuestion ? '✓ Eingereicht' : '...'}</span>
+                    </li>`).join('');
+                document.getElementById('btnHostForceAnswer').classList.toggle('hidden', !isHost);
+            } else if (phase === 'answering') {
+                showOnlyView('viewAnswering');
+                if (phaseChanged) {
+                    document.getElementById('btnSubmitAnswers').disabled = false;
+                    document.getElementById('btnSubmitAnswers').classList.remove('opacity-50');
+                    document.getElementById('answersSubmittedNote').classList.add('hidden');
+                    document.getElementById('questionsSheet').innerHTML = gameState.questions.map((q, idx) => `
+                        <div class="pub-card rounded-2xl p-3.5 space-y-2">
+                            <label class="block text-sm font-bold text-stone-900">
+                                ${idx + 1}. ${escapeHtml(q.text)}
+                            </label>
+                            <input id="answer-input-${idx}" type="text" maxlength="60" placeholder="Deine Antwort..."
+                                class="w-full bg-white border border-amber-400/60 rounded-xl px-3 py-2 text-base focus:outline-none focus:border-amber-600">
+                        </div>
+                    `).join('');
+                }
+                const readyCount = gameState.players.filter(p => p.readyAnswer).length;
+                document.getElementById('answersReadyCount').textContent = `${readyCount}/${gameState.players.length}`;
+                syncTimer();
+            } else if (phase === 'reveal') {
+                clearInterval(timerInterval);
+                showOnlyView('viewReveal');
+                const idx = Math.min(gameState.revealIndex, gameState.questions.length - 1);
+                const q = gameState.questions[idx];
+                document.getElementById('revealProgress').textContent = `${idx + 1}/${gameState.questions.length}`;
+                document.getElementById('revealAuthor').textContent = q ? `von ${q.authorName}` : '';
+                document.getElementById('revealQuestionText').textContent = q ? q.text : '';
+
+                const { sortedGroups, maxCount, emptyPlayers } = evaluateQuestion(idx);
+                let html = sortedGroups.map(g => {
+                    const isMajority = g.players.length === maxCount && maxCount > 1;
+                    const isLoner = g.players.length === 1;
+                    return `<div class="p-3 rounded-xl border ${isMajority ? 'bg-emerald-100/90 border-emerald-500' : 'bg-white/90 border-stone-300'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-stone-900">${escapeHtml(g.label)}</span>
+                            <span class="text-xs font-extrabold px-2 py-0.5 rounded-full ${isMajority ? 'bg-emerald-600 text-white' : (isLoner ? 'bg-rose-100 text-rose-800' : 'bg-stone-200 text-stone-700')}">
+                                ${g.players.length}×${isMajority ? ' Mehrheit' : (isLoner ? ' (Einzelgänger)' : '')}
+                            </span>
+                        </div>
+                        <div class="text-xs text-stone-600 mt-1">${g.players.map(p => escapeHtml(p.name)).join(', ')}</div>
+                    </div>`;
+                }).join('');
+
+                if (emptyPlayers.length > 0) {
+                    html += `<div class="p-3 rounded-xl border border-rose-300 bg-rose-50/90">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-rose-900 italic">Keine Antwort</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-900">(Einzelgänger)</span>
+                        </div>
+                        <div class="text-xs text-rose-700 mt-1">${emptyPlayers.map(p => escapeHtml(p.name)).join(', ')}</div>
+                    </div>`;
+                }
+
+                document.getElementById('revealResultsList').innerHTML = html || '<p class="text-sm text-stone-500">Keine Antworten vorhanden.</p>';
+                document.getElementById('hostRevealControls').classList.toggle('hidden', !isHost);
+                document.getElementById('clientRevealWait').classList.toggle('hidden', isHost);
+                const nextBtn = document.getElementById('btnHostNextReveal');
+                nextBtn.textContent = (idx + 1 >= gameState.questions.length) ? 'Zur Auswertung →' : 'Nächste Frage →';
+            } else if (phase === 'summary') {
+                clearInterval(timerInterval);
+                showOnlyView('viewSummary');
+                const summary = computeRoundSummary();
+                document.getElementById('summaryScoresList').innerHTML = summary.map(s => `
+                    <li class="flex items-center justify-between gap-2 p-3 rounded-xl border ${s.shots > 0 ? 'bg-rose-50/95 border-rose-300' : 'bg-emerald-50/95 border-emerald-300'}">
+                        <div>
+                            <div class="font-bold text-stone-900">${escapeHtml(s.name)}${s.id === myId ? ' <span class="text-xs text-amber-700">(Du)</span>' : ''}</div>
+                            <div class="text-xs text-stone-600">${s.points} Mehrheits-Treffer · ${s.loners}× Einzelgänger</div>
+                        </div>
+                        <div class="text-right">
+                            ${s.shots > 0
+                                ? `<div class="font-extrabold text-rose-700">${s.shots} ${s.shots === 1 ? 'Kurzer' : 'Kurze'} 🥃</div>
+                                   <div class="text-[11px] text-rose-600">${s.reasons.join(' + ')}</div>`
+                                : `<div class="font-extrabold text-emerald-700">Sicher! ✓</div>`}
+                        </div>
+                    </li>
+                `).join('');
+                document.getElementById('btnHostNewRound').classList.toggle('hidden', !isHost);
+                document.getElementById('clientSummaryWait').classList.toggle('hidden', isHost);
+            }
+        }
+
+        // ==================== START-INITIALISIERUNG ====================
+        (function initFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const urlRoom = params.get('room');
+            if (urlRoom) {
+                document.getElementById('inputRoomCode').value = urlRoom.toUpperCase().slice(0, 4);
+            }
+        })();
+    </script>
+</body>
+</html>
